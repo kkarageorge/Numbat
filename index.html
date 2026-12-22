@@ -410,6 +410,9 @@ html.embed .band-t b{font-family:"Segoe UI Semibold","Segoe UI",Arial,sans-serif
 html.embed #subline{display:none}
 html.embed .band-r{font-size:12px}
 html.embed .band .btn{padding:4px 10px; font-size:13px}
+/* The month table heading sticks at the very top of the scrolling detail pane: it covers the pane padding above it
+   (rows showed through there, KK 22-Dec-2026) and draws its own line, which a sticky cell in a collapsed table loses. */
+@media (min-width:961px){ .detail table.mt th{top:-16px; padding-top:22px; box-shadow:inset 0 -1.5px 0 var(--rule-2)} }
 </style>
 </head>
 <body>
