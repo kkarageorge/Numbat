@@ -332,6 +332,8 @@ body:not(.view-pbi) .v-pbi{display:none!important}
 .pbistat.bad{color:var(--bad-ink)}
 .pbiframe{height:600px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:#F5F5F5} /* #F5F5F5 = the report page colour, so the margin Power BI leaves matches. KK 22-Dec-2026: report blended into the page, so give it a visible outline */
 .pbiframe iframe{border:0}
+.pbiframe{position:relative}
+#pbiHost{position:absolute; left:50%; transform:translateX(-50%)} /* sized and shifted up by pbiFit to crop the report title bar */
 body.view-inputs .kpicard{display:none!important}
 #segSlotIn{margin-left:auto; display:flex; align-items:center; padding:4px 0}
 .tabs #segSlotIn .seg button{padding:6px 12px; font-size:13px; border-bottom:0; border-right:1px solid var(--rule-2); background:var(--card); color:var(--ink-2); font-weight:400}
@@ -394,7 +396,7 @@ table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding
   <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
 </header>
 <section class="card v-pbi pbicard">
-  <div class="pbiframe" id="pbiFrame"></div>
+  <div class="pbiframe" id="pbiFrame"><div id="pbiHost"></div></div>
 </section>
 <section class="card kpicard"><div class="card-h" style="margin:0"><div class="headline" id="headline"></div><div class="seg" id="entSeg2" role="group" aria-label="Entity"><button data-ent="">All</button><button data-ent="Petrelis Nominees">Family Trust</button><button data-ent="Demar P/L">Demar P/L</button><button data-ent="Super Fund">Super Fund</button><button data-ent="EA&amp;M" title="Manny and Marina's own Westpac account">EA&amp;M</button></div></div><div class="stats" id="stats"></div></section>
   <section class="card v-over"><div class="card-h"><h2 id="byEntTitle">Cash out by entity</h2></div><div class="reg" id="byEnt"></div></section>
@@ -1416,12 +1418,18 @@ async function pbiShowLast(){
 }
 // +28px: Power BI pads the page; without the extra height it showed a scrollbar strip down the right (KK 22-Dec-2026).
 // Panel height follows the report page shape (Cashflow Forecast page is 1450 x 720) so FitToWidth shows the whole page with no scroll.
-const PBI_RATIO = 720 / 1450;
-// KK 22-Dec-2026: no page scroll on the Overview: the panel also stops at the window bottom (FitToPage then shrinks the report to fit).
-function pbiFit(){ const f = $("pbiFrame"); if (!f || !f.clientWidth) return;
+// The Cashflow Forecast page is 1450 x 720. Numbat crops its top title bar (y 0-54) because Numbat's own header does that job
+// (KK 22-Dec-2026); Osprey still shows it. The report is embedded FitToPage into #pbiHost, sized to the page shape so it
+// renders edge to edge, then shifted up inside #pbiFrame by the title height. The panel also stops at the window bottom
+// (no page scroll, KK 22-Dec-2026): if the window is short the scale drops and the page is centred with off-white either side.
+const PBI_W = 1450, PBI_H = 720, PBI_CROP = 54;
+function pbiFit(){ const f = $("pbiFrame"), h = $("pbiHost"); if (!f || !h || !f.clientWidth) return;
   const top = f.getBoundingClientRect().top + window.scrollY;
-  const room = window.innerHeight - top - 44;                       // 44 = the page margin and Sign out line below the panel
-  f.style.height = Math.max(360, Math.min(Math.round(f.clientWidth * PBI_RATIO) + 28, room)) + "px"; }
+  const room = Math.max(300, window.innerHeight - top - 44);        // 44 = the page margin and Sign out line below the panel
+  const s = Math.min(f.clientWidth / PBI_W, room / (PBI_H - PBI_CROP));
+  const hostH = Math.round(PBI_H * s) + 2;
+  h.style.width = Math.floor(PBI_W * s) + "px"; h.style.height = hostH + "px"; h.style.top = -Math.round(PBI_CROP * s) + "px";
+  f.style.height = (hostH - Math.round(PBI_CROP * s)) + "px"; }
 new ResizeObserver(pbiFit).observe($("pbiFrame"));
 window.addEventListener("resize", pbiFit);
 async function pbiShow(){
@@ -1431,7 +1439,7 @@ async function pbiShow(){
     const tok = await window.numbat.pbiToken(false);
     const meta = await pbiFetch(`/groups/${PBI.ws}/reports/${PBI.report}`);
     const pb = window["powerbi-client"];
-    pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
+    pbiReport = powerbi.embed($("pbiHost"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
       tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
       settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent, // KK 22-Dec-2026: transparent so the panel's off-white (the report page colour #F5F5F5) fills edge to edge; Default left a white Power BI margin right and bottom
         // KK 22-Dec-2026: fill the panel edge to edge. Fit the whole page (FitToWidth reserved a scrollbar strip on the right) and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
