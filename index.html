@@ -396,6 +396,13 @@ table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding
 .ent-n{flex:1; font-weight:700; font-size:14px; color:var(--ink)}
 .ent-t{font-weight:700; font-size:14px; color:var(--ink)}
 .row.lvl3{padding-left:52px}
+/* Inside Osprey: Osprey navy (#1B3A5C) instead of Numbat rust (KK 22-Dec-2026). */
+html.embed{ --accent:#1B3A5C; --accent-2:#2B5A87; --accent-wash:#E8EEF5; }
+@media (prefers-color-scheme: dark){ html.embed{ --accent:#7FB6E6; --accent-2:#A3CBEE; --accent-wash:#1C2A38; } }
+html.embed table.mt tr.fyrow td{background:#E3EAF2; color:#1B3A5C; border-top-color:#C3D2E2; border-bottom-color:#C3D2E2}
+html.embed .valbox input{accent-color:#1B3A5C}
+html.embed .ratview.ratedit:focus{box-shadow:0 0 0 2px rgba(27,58,92,.15)}
+html.embed .band .btn-primary{background:#2B5A87; border-color:#2B5A87}
 </style>
 </head>
 <body>
