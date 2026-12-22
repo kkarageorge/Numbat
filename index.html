@@ -498,7 +498,7 @@ const basisEdit = new Map();  // line_id -> text
 const confirmed = new Set();  // budget_ids confirmed as-is (decided_by rule -> KK)
 const inc = {distPct:0, saleOff:new Set(), delay:new Map()};
 /* KK 22-Dec-2026: named property-sale scenarios, saved in Supabase (sale_scenario) and picked in Power BI's
-   "Property Sales Assumptions" slicer. "" = Petrelis Model (no change). One choice per PROPERTY, never per entity. */
+   "Scenarios" slicer. "" = Base Case (no change). One choice per PROPERTY, never per entity. */
 const scen = {list:[], cur:localStorage.getItem("numbat.scen") || "", msg:"", delAsk:false};
 const curScen = () => scen.list.find(x => x.id === scen.cur) || null;
 function applyScen(){
@@ -1192,8 +1192,8 @@ function renderIn(){
   const list = [...inv.values()].sort((a, b) => { const x = kf(a), y = kf(b); return (x < y ? -1 : x > y ? 1 : 0) * inSort.dir; });
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
-    <p class="hint">Save named scenarios of when properties sell. Each one appears in the Power BI cash flow page's "Property Sales Assumptions" slicer (after a Power BI refresh). Petrelis Model is the official forecast and can't be changed here; to change it, the holding's own ledger is updated (ask Claude).</p>
-    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Petrelis Model (no change)</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+    <p class="hint">Save named scenarios of when properties sell. Each one appears in the Power BI cash flow page's "Scenarios" slicer (after a Power BI refresh). Petrelis Model is the official forecast and can't be changed here; to change it, the holding's own ledger is updated (ask Claude).</p>
+    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Base Case (no change)</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     ${curScen() ? `<label>Name <input type="text" id="scenRename" maxlength="60" value="${esc(curScen().name)}"></label>
       ${scen.delAsk ? `<button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button>` : `<button class="btn danger" id="scenDel">Delete scenario</button>`}` : ""}
     <label>New scenario <input type="text" id="scenName" maxlength="60" placeholder="e.g. Sales 6 months late"></label><button class="btn" id="scenAdd">Create</button>
@@ -1353,7 +1353,7 @@ $("pane").addEventListener("click", (e) => {
   if (vr){ const k = vr.dataset.vlog; openLog.has(k) ? openLog.delete(k) : openLog.add(k); render(); return; }
   if (e.target.id === "resetLine"){ for (const r of D.budget) if (r.lid === selLine){ edits.delete(r.id); confirmed.delete(r.id); } basisEdit.delete(selLine); render(); return; }
   if (e.target.id === "scenAdd"){ const n = $("scenName").value.trim(); if (!n) return;
-    if (/^petrelis model$/i.test(n) || scen.list.some(x => x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
+    if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
     (async () => { try{ const id = await api("scenarioSave", {id:null, name:n, choices:[]}); scen.cur = id; localStorage.setItem("numbat.scen", id); scen.msg = "Created " + n + "."; }
       catch(err){ scen.msg = "Could not create it. " + (err.message || ""); } await loadScen(); render(); })(); return; }
   if (e.target.id === "scenDel"){ scen.delAsk = true; render(); return; }
@@ -1370,7 +1370,7 @@ $("pane").addEventListener("change", (e) => {
   if (t.id === "distPct"){ inc.distPct = Math.max(-100, Math.min(100, +t.value || 0)); later(); return; }
   if (t.id === "scenSel"){ scen.cur = t.value; scen.delAsk = false; scen.msg = ""; t.value ? localStorage.setItem("numbat.scen", t.value) : localStorage.removeItem("numbat.scen"); applyScen(); render(); return; }
   if (t.id === "scenRename"){ const S = curScen(), n = t.value.trim(); if (!S || !n || n === S.name) return;
-    if (/^petrelis model$/i.test(n) || scen.list.some(x => x !== S && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
+    if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x !== S && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
     S.name = n; render(); saveScen(S); return; }
   if (t.dataset.saleoff){ const S = curScen(); if (!S) return; const c = S.choices.find(x => x.inv === t.dataset.saleoff); setChoice(t.dataset.saleoff, c ? c.delay : 0, !t.checked); return; }
   if (t.dataset.delay){ setChoice(t.dataset.delay, +t.value, false); return; }
