@@ -392,7 +392,7 @@ table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding
 <header class="band">
   <img src="numbat-half.svg" alt="">
   <div class="band-t"><b>Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
-  <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="over" role="tab">Numbat forecast</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
+  <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
   <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
 </header>
 <section class="card v-pbi pbicard">
@@ -484,7 +484,8 @@ let inSort = {k:"tot", dir:-1};
 const fyOpen = new Map();   // FY band open/closed in the line detail (KK 22-Dec: current FY open, later FYs closed)
 let selLine = null, selMonth = null, showOff = false, showPast = false, editMonths = new Set(), hz = 12, fyStart = null;
 const regOpen = new Set();
-let view = location.hash === "#inputs" ? "inputs" : location.hash === "#numbat" ? "over" : "pbi";
+// KK 22-Dec-2026: the Numbat forecast tab is gone (Power BI on the Overview is the forecast); old #numbat links open the Overview.
+let view = location.hash === "#inputs" ? "inputs" : "pbi";
 const edits = new Map();      // budget_id -> {amt, kind}
 const basisEdit = new Map();  // line_id -> text
 const confirmed = new Set();  // budget_ids confirmed as-is (decided_by rule -> KK)
