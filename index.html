@@ -83,7 +83,11 @@ svg .mono{font-family:var(--mono)}
 .detail{border-left:1px solid var(--rule); padding:16px 22px}
 /* Account list scrolls on its own, separate from the account detail (KK 22-Dec) */
 .acctlist{position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px) + var(--tabh,44px)); max-height:calc(100vh - var(--bandh,68px) - var(--kpih,140px) - var(--tabh,44px) - var(--barh,0px)); overflow-y:auto; overscroll-behavior:contain}
-@media (max-width:960px){ .acctlist{position:static; max-height:none; overflow:visible} }
+/* The account detail scrolls on its own too, so the page itself does not scroll on a wide screen (KK 22-Dec, in Osprey). --fit = the page gap above the tabs plus below the panes. */
+.detail{position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px) + var(--tabh,44px)); max-height:calc(100vh - var(--bandh,68px) - var(--kpih,140px) - var(--tabh,44px) - var(--barh,0px) - var(--fit,0px)); overflow-y:auto; overscroll-behavior:contain; box-sizing:border-box}
+.acctlist{max-height:calc(100vh - var(--bandh,68px) - var(--kpih,140px) - var(--tabh,44px) - var(--barh,0px) - var(--fit,0px))}
+@media (min-width:961px){ body.view-inputs .pane:has(.wrap){padding-bottom:0} body.view-inputs .page{padding-bottom:0} }
+@media (max-width:960px){ .acctlist, .detail{position:static; max-height:none; overflow:visible} }
 .bucket-h{display:flex; gap:9px; align-items:baseline; padding:14px 22px 5px; border-bottom:1px solid var(--rule)}
 .bucket-n{font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); flex:1}
 .bucket-t{font-family:var(--mono); font-size:12px; font-weight:600; color:var(--ink-2)}
@@ -998,8 +1002,11 @@ function renderOut(){
   h += `<div class="hint" style="padding:0 22px">Totals are ${fyLbl(fyOf(D.m0))}: paid so far plus forecast (${mLbl(D.m0)} counts what is paid if it is more than the forecast).</div></div>`;
   h += `<div class="detail" id="detail">${detailHtml(all.find(L => L.lid === selLine))}</div></div>`;
   const keepTop = document.querySelector(".acctlist")?.scrollTop || 0;
+  const dOld = document.querySelector(".detail"), keepD = dOld && dOld.dataset.lid === String(selLine) ? dOld.scrollTop : 0;
   $("pane").innerHTML = h;
   const al = document.querySelector(".acctlist"); if (al) al.scrollTop = keepTop;
+  const dl = document.querySelector(".detail"); if (dl){ dl.dataset.lid = String(selLine); dl.scrollTop = keepD; }
+  fitPanes();
 }
 
 function nice(n){ // "Super Fund · Pension - Emanuel (54160)" -> "54160 · Pension - Emanuel" (KK 17-Dec: codes first)
@@ -1443,12 +1450,19 @@ $("btnReview").addEventListener("click", () => {
 $("dlgCancel").addEventListener("click", () => $("dlg").close());
 $("dlgGo").addEventListener("click", save);
 
+/* Room the two inputs panes leave for the page gap above them and below, so the page does not scroll (KK 22-Dec). */
+function fitPanes(){ const w = document.querySelector(".wrap"); if (!w) return; const cs = getComputedStyle(document.documentElement);
+  const stuck = ["--bandh","--kpih","--tabh"].reduce((t, v) => t + (parseFloat(cs.getPropertyValue(v)) || 0), 0);
+  const fit = Math.max(0, Math.round(w.getBoundingClientRect().top + window.scrollY - stuck)) + 12;
+  document.documentElement.style.setProperty("--fit", fit + "px"); }
 /* Header band and the KPI strip stay fixed on scroll (KK 22-Dec "freeze the top bar"). */
 (() => { const band = document.querySelector(".band"), kpi = document.querySelector(".kpicard");
   const set = () => { document.documentElement.style.setProperty("--bandh", band.offsetHeight + "px"); document.documentElement.style.setProperty("--kpih", kpi.offsetHeight + "px");
     const tabs = document.querySelector(".work .tabs"), bar = document.querySelector(".bar");
     if (tabs) document.documentElement.style.setProperty("--tabh", tabs.offsetHeight + "px");
-    document.documentElement.style.setProperty("--barh", (bar && !bar.hidden && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0) + "px"); };
+    document.documentElement.style.setProperty("--barh", (bar && !bar.hidden && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0) + "px");
+    fitPanes(); };
+  window.addEventListener("resize", set);
   set(); if (window.ResizeObserver){ const ro = new ResizeObserver(set); ro.observe(band); ro.observe(kpi); const t = document.querySelector(".work .tabs"), b = document.querySelector(".bar"); if (t) ro.observe(t); if (b) ro.observe(b); } })();
 /* ---------- Overview: the official Power BI cash flow page (P41, 22-Dec-2026) ----------
    Embedded with Kostas's own Microsoft sign-in ("user owns data": no capacity cost, he sees what Power BI lets him see).
