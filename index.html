@@ -326,7 +326,7 @@ body:not(.view-pbi) .v-pbi{display:none!important}
 .pbicard{margin-top:14px}
 .pbistat{font-size:13px; color:var(--muted)}
 .pbistat.bad{color:var(--bad-ink)}
-.pbiframe{height:600px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:var(--card)} /* KK 22-Dec-2026: report blended into the page, so give it a visible outline */
+.pbiframe{height:600px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:#F5F5F5} /* #F5F5F5 = the report page colour, so the margin Power BI leaves matches. KK 22-Dec-2026: report blended into the page, so give it a visible outline */
 .pbiframe iframe{border:0}
 body.view-inputs .kpicard{display:none!important}
 #segSlotIn{margin-left:auto; display:flex; align-items:center; padding:4px 0}
@@ -1425,7 +1425,7 @@ async function pbiShow(){
     const pb = window["powerbi-client"];
     pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
       tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
-      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Default, // KK 22-Dec-2026: keep the report's own off-white page, not the panel's white
+      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent, // KK 22-Dec-2026: transparent so the panel's off-white (the report page colour #F5F5F5) fills edge to edge; Default left a white Power BI margin right and bottom
         // KK 22-Dec-2026: fill the panel edge to edge. Fit the report to the panel width and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
         layoutType:pb.models.LayoutType.Custom, customLayout:{displayOption:pb.models.DisplayOption.FitToWidth}}});
     pbiReport.on("error", (e) => { const d = e && e.detail; if (d && /token/i.test(d.message || "")) pbiSay("Power BI sign-in ran out. Refresh the page.", true); });
