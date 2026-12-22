@@ -763,8 +763,8 @@ function render(){
   updateBar(n);
   $("btnDiscard").disabled = !sc || busy; $("btnDiscard").hidden = !sc; $("btnDiscard").textContent = "Clear assumptions";
   $("btnReload").disabled = !!n || busy; $("btnReload").title = n ? "Save or discard your changes first" : "";
-  const dirty = !!sc; $("bar").hidden = !dirty; document.body.classList.toggle("has-changes", dirty);
-  if (sc) $("barMsg").textContent = "Property sales assumptions are on (these are never saved).";
+  // 22-Dec-2026 KK: the old "assumptions are on, never saved" bar is gone; scenarios save with Save, and the tab shows which is on.
+  const dirty = false; $("bar").hidden = true; document.body.classList.toggle("has-changes", dirty);
   $("btnReview").hidden = true;
 }
 
