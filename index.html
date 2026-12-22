@@ -1425,7 +1425,7 @@ async function pbiShow(){
     const pb = window["powerbi-client"];
     pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
       tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
-      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent,
+      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Default, // KK 22-Dec-2026: keep the report's own off-white page, not the panel's white
         // KK 22-Dec-2026: fill the panel edge to edge. Fit the report to the panel width and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
         layoutType:pb.models.LayoutType.Custom, customLayout:{displayOption:pb.models.DisplayOption.FitToWidth}}});
     pbiReport.on("error", (e) => { const d = e && e.detail; if (d && /token/i.test(d.message || "")) pbiSay("Power BI sign-in ran out. Refresh the page.", true); });
