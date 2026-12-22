@@ -133,6 +133,7 @@ textarea{width:100%; font-size:13px; padding:8px 10px; border:1px solid var(--ru
 .btn-primary:hover{background:var(--accent-2); color:#fff}
 .btn:disabled{opacity:.45; cursor:not-allowed}
 html.embed #views{display:none}
+html.embed .band > img{display:none}
 /* Inside Osprey the inputs screen keeps Refresh Power BI and its status, so a change reaches the Osprey report (KK 22-Dec-2026). */
 html.embed body:not(.view-pbi) #btnPbiRefresh{display:inline-flex!important}
 html.embed body:not(.view-pbi) #pbiStat{display:inline!important}
@@ -402,7 +403,7 @@ table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding
 <div class="page">
 <header class="band">
   <img src="numbat-half.svg" alt="">
-  <div class="band-t"><b>Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
+  <div class="band-t"><b id="appName">Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
   <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
   <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
 </header>
@@ -498,7 +499,7 @@ const regOpen = new Set();
 // KK 22-Dec-2026: the Numbat forecast tab is gone (Power BI on the Overview is the forecast); old #numbat links open the Overview.
 // KK 22-Dec-2026: ?embed (the Osprey app menu) shows the inputs only; the cash flow itself is the Osprey report.
 const EMBED = new URLSearchParams(location.search).has("embed");
-if (EMBED) document.documentElement.classList.add("embed");
+if (EMBED){ document.documentElement.classList.add("embed"); document.title = "Cash Flow Assumptions"; document.getElementById("appName").textContent = "Cash Flow Assumptions"; }  // inside Osprey: no Numbat branding (KK 22-Dec-2026)
 let view = EMBED || location.hash === "#inputs" ? "inputs" : "pbi";
 const edits = new Map();      // budget_id -> {amt, kind}
 const basisEdit = new Map();  // line_id -> text

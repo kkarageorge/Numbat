@@ -31,6 +31,8 @@ function gate(text){
 #nb-gate button{font:bold 16px Arial,sans-serif;width:100%;padding:11px 14px;border-radius:6px;cursor:pointer;background:#8B3A1F;color:#fff;border:1px solid #8B3A1F}
 @media (prefers-color-scheme:dark){#nb-gate{background:#121212;color:#EDEBE9}#nb-gate .box{background:#1E1E1E}#nb-gate p{color:#D2D0CE}#nb-gate button{background:#E9A07F;border-color:#E9A07F;color:#1A1A1A}}</style>
 <div class="box"><img src="icons/icon-192.png" alt=""><h1>Numbat Cash Flow</h1><p></p><button type="button">Sign in with Microsoft</button></div>`;
+  // Inside Osprey (?embed) it is "Cash Flow Assumptions", with no Numbat logo (KK 22-Dec-2026).
+  if (new URLSearchParams(location.search).has("embed")){ g.querySelector("img").remove(); g.querySelector("h1").textContent = "Cash Flow Assumptions"; }
   g.querySelector("p").textContent = text || "Sign in with your Petrelis account to carry on.";
   // KK 22-Dec-2026: Numbat also opens inside the Osprey app (Power BI shows it in a frame). Microsoft sign-in
   // cannot run inside a frame, so there it opens in a pop-up window instead, then the page reloads signed in.
