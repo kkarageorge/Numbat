@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Numbat Cash Flow</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="numbat-half.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#DDE2E8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1F2A3A" media="(prefers-color-scheme: dark)">
+<script src="vendor/msal-browser-3.27.0.min.js"></script>
+<script src="vendor/powerbi-client-2.23.1.min.js"></script>
+<script src="numbat-web.js"></script>
+<style>
+:root{
+  --ink:#16202B; --ink-2:#41505F; --muted:#6B7A89;
+  --ground:#FFFFFF; --paper:#F7F9FB; --sunk:#EEF2F6;
+  --rule:#E2E6EA; --rule-2:#CFD8E0;
+  --accent:#8B3A1F; --accent-2:#A9492A; --accent-wash:#F7ECE7;
+  --in:#2E7D5B; --in-soft:#A9D5C0; --out:#B5543C; --out-soft:#E9B8A9; --bal:#1F4A7D;
+  --good-ink:#006100; --good-bg:#C6EFCE;
+  --bad-ink:#9C0006;  --bad-bg:#FFC7CE;
+  --warn-ink:#7A4B00; --warn-bg:#FFE8C2;
+  --shadow:0 1px 2px rgba(22,32,43,.06), 0 8px 24px rgba(22,32,43,.06);
+  --mono:Arial, Helvetica, sans-serif;
+  --ui:Arial, Helvetica, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --ink:#E6EDF3; --ink-2:#B7C4D0; --muted:#8A9AA8;
+    --ground:#121A22; --paper:#18222C; --sunk:#1E2A35;
+    --rule:#2A3742; --rule-2:#3A4956;
+    --accent:#E9A07F; --accent-2:#F0B494; --accent-wash:#3A2620;
+    --in:#5FC39A; --in-soft:#2D5A47; --out:#E58C73; --out-soft:#6A3A2E; --bal:#7FB3E3;
+    --good-ink:#7EE787; --good-bg:#123B1A;
+    --bad-ink:#FF9492;  --bad-bg:#4A1417;
+    --warn-ink:#F0C674; --warn-bg:#3D2E10;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0; background:var(--ground); color:var(--ink); font-family:var(--ui); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased}
+.num{font-family:var(--mono); font-variant-numeric:tabular-nums}
+button,select,input,textarea{font:inherit; color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent-2); outline-offset:2px; border-radius:3px}
+
+.top{padding:16px 22px 10px; border-bottom:1px solid var(--rule)}
+.top-row{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; justify-content:space-between}
+h1{margin:0; font-size:18px; font-weight:600; color:var(--accent)}
+.sub{font-size:12px; color:var(--muted); margin-top:2px}
+.brand{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+.brand img{width:34px; height:34px; display:block}
+.brand b{font-size:17px; font-weight:700; color:#8B3A1F; letter-spacing:.01em}
+@media (prefers-color-scheme: dark){.brand b{color:#E9A07F}}
+.seg{display:inline-flex; border:1px solid var(--rule-2); border-radius:5px; overflow:hidden}
+.seg button{background:var(--ground); border:0; padding:5px 12px; font-size:12.5px; color:var(--ink-2); border-right:1px solid var(--rule-2)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent); color:#fff; font-weight:600}
+.stats{display:flex; gap:30px; margin-top:12px; flex-wrap:wrap}
+.stat-l{display:block; font-size:10.5px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--muted)}
+.stat-v{font-family:var(--mono); font-size:20px; font-weight:600; letter-spacing:-.02em}
+.stat-n{font-size:11.5px; color:var(--muted)}
+.stat-v.low{color:var(--bad-ink)}
+
+.chartbox{padding:12px 22px 4px}
+.chart-t{font-size:12.5px; font-weight:600; color:var(--ink-2); margin:6px 0 2px}
+.chart-n{font-size:11px; color:var(--muted)}
+svg text{font-family:var(--ui); fill:var(--muted)}
+svg .mono{font-family:var(--mono)}
+.legend{display:flex; gap:16px; font-size:11.5px; color:var(--ink-2); margin:4px 0 0; flex-wrap:wrap}
+.sw{display:inline-block; width:11px; height:11px; border-radius:2px; vertical-align:-1px; margin-right:5px}
+
+.tabs{display:flex; gap:2px; padding:0 22px; border-bottom:1px solid var(--rule); margin-top:10px; flex-wrap:wrap}
+.tabs button{background:none; border:0; border-bottom:2px solid transparent; padding:9px 14px; font-size:13px; color:var(--ink-2)}
+.tabs button[aria-selected="true"]{border-bottom-color:var(--accent); color:var(--accent); font-weight:600}
+.badge{display:inline-block; min-width:18px; padding:0 5px; border-radius:9px; background:var(--warn-bg); color:var(--warn-ink); font-size:11px; font-weight:700; margin-left:5px; text-align:center}
+.pane{padding:0 0 100px}
+
+.wrap{display:grid; grid-template-columns:minmax(300px,.8fr) minmax(520px,1.2fr); align-items:start}
+@media (max-width:960px){ .wrap{grid-template-columns:1fr} .detail{border-left:none!important; border-top:1px solid var(--rule)} }
+.detail{border-left:1px solid var(--rule); padding:16px 22px}
+/* Account list scrolls on its own, separate from the account detail (KK 22-Dec) */
+.acctlist{position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px) + var(--tabh,44px)); max-height:calc(100vh - var(--bandh,68px) - var(--kpih,140px) - var(--tabh,44px) - var(--barh,0px)); overflow-y:auto; overscroll-behavior:contain}
+@media (max-width:960px){ .acctlist{position:static; max-height:none; overflow:visible} }
+.bucket-h{display:flex; gap:9px; align-items:baseline; padding:14px 22px 5px; border-bottom:1px solid var(--rule)}
+.bucket-n{font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); flex:1}
+.bucket-t{font-family:var(--mono); font-size:12px; font-weight:600; color:var(--ink-2)}
+.row{display:grid; grid-template-columns:1fr auto; gap:10px; align-items:center; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--rule); padding:8px 22px}
+.row:hover{background:var(--paper)}
+.row[aria-current="true"]{background:var(--accent-wash); box-shadow:inset 3px 0 0 var(--accent)}
+.row-n{font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.row-e{font-size:11px; color:var(--muted); display:flex; gap:6px; align-items:center; margin-top:1px; flex-wrap:wrap}
+.row-t{font-family:var(--mono); font-size:13px; text-align:right}
+.chip{font-size:10px; font-weight:600; letter-spacing:.03em; padding:1px 6px; border-radius:3px; border:1px solid var(--rule-2); color:var(--ink-2); background:var(--paper); white-space:nowrap}
+.chip.known{color:var(--accent); background:var(--accent-wash)}
+.chip.decided{color:var(--good-ink); background:var(--good-bg); border-color:transparent}
+.chip.run_rate{color:var(--ink-2)}
+.chip.off{color:var(--muted); text-decoration:line-through}
+.chip.mixed{color:var(--muted)}
+.dirty{font-size:9.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; background:var(--warn-bg); color:var(--warn-ink); padding:1px 5px; border-radius:3px}
+
+.d-name{font-size:15px; font-weight:600}
+.d-meta{font-size:11.5px; color:var(--muted); margin-top:3px}
+.lbl{display:block; font-size:10.5px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin:16px 0 6px}
+.months{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px}
+@media (max-width:560px){ .months{grid-template-columns:repeat(3,minmax(0,1fr))} }
+.m{display:flex; flex-direction:column; gap:2px; min-width:0}
+.m span{font-size:10px; color:var(--muted); font-weight:600}
+.m input{font-family:var(--mono); font-size:12px; padding:6px 5px; border:1px solid var(--rule-2); border-radius:4px; background:var(--ground); width:100%; text-align:right}
+.m input::-webkit-outer-spin-button,.m input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.m input[type=number]{-moz-appearance:textfield; appearance:textfield}
+.m input.chg{border-color:var(--warn-ink); background:var(--warn-bg); color:var(--warn-ink); font-weight:600}
+.m input.auto{color:var(--muted); font-style:italic}
+.m input.bad{border-color:var(--bad-ink); background:var(--bad-bg)}
+.ref{font-size:10px; color:var(--muted); text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.past{display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:7px}
+.past div{background:var(--sunk); border-radius:4px; padding:5px 6px; font-size:11px}
+.past b{display:block; font-size:10px; color:var(--muted); font-weight:600}
+.kinds{display:flex; gap:6px; flex-wrap:wrap}
+.kinds button{border:1px solid var(--rule-2); background:var(--ground); border-radius:4px; padding:5px 10px; font-size:12px}
+.kinds button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+.hint{font-size:11.5px; color:var(--muted); margin-top:5px; line-height:1.45}
+textarea{width:100%; font-size:13px; padding:8px 10px; border:1px solid var(--rule-2); border-radius:4px; background:var(--ground); resize:vertical; min-height:60px}
+.btn{border:1px solid var(--rule-2); background:var(--ground); padding:6px 12px; border-radius:4px; font-size:12.5px}
+.btn:hover{border-color:var(--accent-2); color:var(--accent)}
+.btn-primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+.btn-primary:hover{background:var(--accent-2); color:#fff}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.toggle{font-size:12px; color:var(--ink-2); padding:10px 22px; display:flex; gap:8px; align-items:center}
+
+table.t{border-collapse:collapse; width:100%; font-size:12.5px}
+table.t th{font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); text-align:left; padding:8px 10px; border-bottom:1.5px solid var(--rule-2)}
+table.t td{padding:7px 10px; border-bottom:1px solid var(--rule); vertical-align:middle}
+table.t td.r, table.t th.r{text-align:right}
+.sect{padding:14px 22px}
+.sect h3{margin:0 0 4px; font-size:14px; color:var(--accent)}
+.sect p.hint{margin:0 0 10px}
+.ctl{display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:12px}
+.ctl label{font-size:12.5px; color:var(--ink-2)}
+.ctl input[type=number]{width:80px; padding:5px 7px; border:1px solid var(--rule-2); border-radius:4px; background:var(--ground); font-family:var(--mono); text-align:right}
+select{padding:4px 6px; border:1px solid var(--rule-2); border-radius:4px; background:var(--ground); font-size:12px}
+
+.msg{border-radius:5px; padding:10px 13px; font-size:12.5px; line-height:1.5; margin:12px 22px}
+.msg h4{margin:0 0 3px; font-size:12.5px}
+.msg p{margin:0}
+.msg-bad{background:var(--bad-bg); color:var(--bad-ink)}
+.msg-good{background:var(--good-bg); color:var(--good-ink)}
+.msg-warn{background:var(--warn-bg); color:var(--warn-ink)}
+.msg-info{background:var(--accent-wash); color:var(--accent)}
+.empty{padding:30px 22px; color:var(--muted); font-size:13px}
+
+.monthbox{padding:4px 22px 0}
+.mb{display:grid; grid-template-columns:1fr 1fr; gap:22px; border:1px solid var(--rule); border-radius:6px; padding:12px 14px; margin-top:6px}
+@media (max-width:720px){ .mb{grid-template-columns:1fr} }
+.mb h4{margin:0 0 6px; font-size:12px; color:var(--ink-2)}
+.mb .li{display:flex; justify-content:space-between; gap:10px; font-size:12px; padding:3px 0; border-bottom:1px dashed var(--rule)}
+.mb .li span:first-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
+.bar{position:fixed; left:0; right:0; bottom:0; z-index:30; background:var(--ground); border-top:1px solid var(--rule); box-shadow:var(--shadow); padding:11px 22px; display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.bar-s{flex:1; min-width:200px; font-size:12.5px; color:var(--ink-2)}
+dialog{border:1px solid var(--rule-2); border-radius:8px; padding:0; width:min(760px,94vw); background:var(--ground); color:var(--ink); box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(10,20,30,.45)}
+.dlg-b{padding:18px 20px; max-height:70vh; overflow:auto}
+.dlg-b h3{margin:0 0 6px; font-size:16px; color:var(--accent)}
+.dlg-f{padding:12px 20px; border-top:1px solid var(--rule); display:flex; justify-content:flex-end; gap:10px}
+pre.sql{font-family:var(--mono); font-size:11px; background:var(--sunk); padding:10px; border-radius:4px; white-space:pre-wrap; word-break:break-word; max-height:200px; overflow:auto}
+
+/* ===== Numbat layout v2 (15-Dec-2026): dashboard-style page ===== */
+:root{ --page:#F3F2F1; --card:#FFFFFF; --band:#2F2F2F; --ink:#242424; --ink-2:#424242; --muted:#605E5C; --rule:#E1DFDD; --rule-2:#C8C6C4;
+  --inA:#00745A; --inF:#66AC9C; --outA:#BC4B09; --outF:#D7936B; --balc:#111111;
+  --cshadow:0 1px 2px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06); }
+@media (prefers-color-scheme: dark){ :root{ --page:#121212; --card:#1E1E1E; --band:#0A0A0A; --ink:#EDEBE9; --ink-2:#D2D0CE; --muted:#A19F9D; --rule:#3B3A39; --rule-2:#4A4948; --balc:#F3F2F1; --inA:#3FB58E; --inF:#2F6B5A; --outA:#E07A3C; --outF:#8A4F2E; } }
+body{background:var(--page); font-size:15px; font-variant-numeric:tabular-nums}
+.num{font-family:var(--ui)}
+.page{max-width:1360px; margin:0 auto; padding:14px 20px 24px}
+.band{display:flex; align-items:center; gap:12px; background:var(--band); color:#fff; border-radius:8px; padding:10px 16px}
+.band img{width:38px; height:38px; display:block; border-radius:8px}
+.band-t{display:flex; flex-direction:column; flex:1; min-width:0}
+.band-t b{font-size:21px; font-weight:700; letter-spacing:.01em}
+.band-t span{font-size:13px; color:#D2D0CE; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.band-r{display:flex; align-items:center; gap:12px; font-size:13px; color:#E1DFDD}
+.band-r .dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#6CCB9F; margin-right:6px}
+.bbtn{background:transparent; border:1px solid #8A8886; color:#fff; border-radius:6px; padding:6px 12px; font-size:13px}
+.bbtn:hover{border-color:#fff}
+.bbtn:disabled{opacity:.45; cursor:not-allowed}
+.layout{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; margin-top:14px; align-items:start}
+@media (max-width:1000px){ .layout{grid-template-columns:1fr} .rail{display:contents} .rail > .card:first-child{order:-1} .mcard{order:2} .ents{flex-direction:row; flex-wrap:wrap} }
+main{display:flex; flex-direction:column; gap:14px; min-width:0}
+.card{background:var(--card); border-radius:8px; box-shadow:var(--cshadow); padding:16px 18px; min-width:0}
+.card-h{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px}
+.card h2{margin:0; font-size:16px; font-weight:700; color:var(--ink)}
+.card h3{margin:0 0 10px; font-size:15px; font-weight:700; color:var(--ink)}
+.headline{font-size:22px; font-weight:700; color:var(--ink); margin:0 0 12px; line-height:1.3}
+.headline.low{color:var(--bad-ink)}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0; margin:0}
+@media (max-width:1180px){ .stats{grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:14px} }
+.stats > div{padding:2px 16px; border-left:1px solid var(--rule)}
+.stats > div:first-child{border-left:0; padding-left:0}
+.stat-l{display:block; font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; color:var(--muted); margin-bottom:4px}
+.stat-v{display:block; font-family:var(--ui); font-size:24px; font-weight:700; letter-spacing:0; color:var(--ink)}
+.stat-n{display:block; font-size:13px; color:var(--muted); margin-top:2px}
+.seg{border-color:var(--rule-2); border-radius:6px}
+.seg button{font-size:13px; padding:6px 12px; background:var(--card)}
+.seg button[aria-pressed="true"]{background:var(--accent); color:#fff}
+.chart{width:100%; min-height:430px}
+.chart svg text{font-family:var(--ui); fill:var(--ink-2); font-size:12px}
+.legend{display:flex; gap:18px; font-size:13px; color:var(--ink-2); margin-top:6px; flex-wrap:wrap}
+.sw{width:12px; height:12px}
+.sw.line{height:0; border-top:2px solid var(--balc); width:18px; border-radius:0; vertical-align:4px}
+.sw.dash{height:0; border-top:2px dotted var(--balc); width:18px; border-radius:0; vertical-align:4px}
+.reg{overflow-x:auto}
+table.rg{border-collapse:collapse; width:100%; font-size:13px; white-space:nowrap}
+table.rg th{background:#3A4A5C; color:#fff; font-weight:700; padding:8px 8px; text-align:right; border-right:1px solid rgba(255,255,255,.15); cursor:pointer}
+table.rg th:first-child{text-align:left; cursor:default; min-width:190px}
+table.rg th.sel{background:var(--accent)}
+table.rg td{padding:6px 8px; text-align:right; border-bottom:1px solid var(--rule); border-right:1px solid var(--rule)}
+table.rg td:first-child{text-align:left}
+table.rg tr.child td{color:var(--ink-2); background:var(--paper)}
+table.rg tr.child td:first-child{padding-left:30px; max-width:260px; overflow:hidden; text-overflow:ellipsis}
+table.rg tr.tot td{font-weight:700; background:var(--sunk)}
+table.rg td.fy, table.rg th.fy{font-weight:700}
+table.rg td.fc{color:var(--muted)}
+.tg{display:inline-block; width:14px; height:14px; line-height:12px; text-align:center; border:1px solid var(--rule-2); border-radius:3px; font-size:12px; margin-right:6px; color:var(--ink-2); cursor:pointer; background:var(--card)}
+.rail{display:flex; flex-direction:column; gap:14px; position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px) + 14px)}
+.ents{display:flex; flex-direction:column; gap:6px}
+.ents button{text-align:left; background:var(--card); border:1px solid var(--rule-2); border-radius:6px; padding:8px 12px; font-size:14px; color:var(--ink)}
+.ents button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700}
+.mcard h3{display:flex; justify-content:space-between; align-items:baseline}
+.mcard h3 small{font-size:13px; font-weight:400; color:var(--muted)}
+.mtot{display:grid; grid-template-columns:1fr auto; gap:4px 10px; font-size:14px; margin-bottom:10px}
+.mtot b{text-align:right}
+.mb{display:block; border:0; padding:0; margin:0}
+.mb h4{margin:12px 0 4px; font-size:13px; font-weight:700; color:var(--ink-2)}
+.mb .li{font-size:13px; padding:4px 0; border-bottom:1px solid var(--rule)}
+.work{padding:0}
+.tabs{padding:0 14px; margin-top:0}
+.tabs button{font-size:14px; padding:12px 14px}
+.pane{padding:0 0 8px}
+.lbl,table.t th,.bucket-n,.dirty,.m span,.past b{text-transform:none!important; letter-spacing:0!important}
+.lbl{font-size:13px; color:var(--ink-2)}
+.bucket-n{font-size:13px}
+table.t{font-size:13.5px}
+table.t th{font-size:13px; color:var(--ink-2)}
+.row-n{font-size:14px}
+.row-e,.d-meta,.hint,.chip,.m span,.ref,.past div,.past b{font-size:12.5px}
+.chip{border-radius:999px; padding:1px 9px; font-weight:400}
+.chip.decided{color:var(--accent); background:var(--accent-wash)}
+.m input{font-size:13px}
+.btn{font-size:13px; border-radius:6px}
+.bar{max-width:1360px; margin:0 auto; left:0; right:0; border-radius:8px 8px 0 0}
+body.has-changes .page{padding-bottom:80px}
+[hidden]{display:none!important}
+.work .tabs{position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px)); z-index:55; background:var(--card); border-radius:8px 8px 0 0}
+.band{position:sticky; top:0; z-index:60; box-shadow:0 -14px 0 0 var(--page), 0 4px 10px rgba(0,0,0,.18)}
+.row{padding:10px 22px}
+.row-e{font-size:12.5px; color:var(--muted); gap:4px}
+.row-e .chgd{color:var(--warn-ink); font-weight:700}
+.d-top{display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-bottom:14px}
+.d-name{font-size:20px; font-weight:700}
+.d-tot{font-size:22px; font-weight:700; text-align:right; white-space:nowrap}
+.d-tot small{display:block; font-size:12.5px; font-weight:400; color:var(--muted)}
+.detail .hint{margin:6px 0 0}
+.valsec{margin-top:18px}
+.valbtns{margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+.vlog td.rat{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink-2); max-width:320px}
+.vlog tr.vrow{cursor:pointer}
+.vlog tr.vrow:hover td{background:#F7F6F3}
+.vlog tr.vrow td.rat .more{color:var(--muted); margin-left:6px}
+.vlog tr.vfull td{background:#FAFAF8; padding:10px 14px 14px}
+.ratview{border:1px solid var(--rule-2); border-radius:6px; padding:12px 14px; background:#fff; font-size:14px; line-height:1.55; cursor:text; min-height:44px}
+.ratview:hover{border-color:#B9B6B0}
+.ratview p, .md p{margin:0 0 8px}
+.ratview ul, .md ul{margin:0 0 8px; padding-left:20px}
+.ratview li, .md li{margin:2px 0}
+.ratview ul ul, .md ul ul{margin:2px 0}
+.ratview > :last-child, .md > :last-child{margin-bottom:0}
+.ratview.ratedit{cursor:text; outline:none}
+.ratview.ratedit:focus{border-color:var(--accent,#8B3A1F); box-shadow:0 0 0 2px rgba(139,58,31,.12)}
+.ratview.ratedit:empty::before{content:attr(data-ph); color:var(--muted)}
+.ratview .ph{color:var(--muted)}
+.rattools{display:flex; gap:6px; align-items:center; margin:0 0 6px}
+.rattools .tb{border:1px solid var(--rule-2); background:#fff; border-radius:4px; padding:3px 9px; font:inherit; font-size:12.5px; cursor:pointer}
+.rattools .tb:hover{background:#F3F2EF}
+.rattools .hint2{font-size:12px; color:var(--muted); margin-left:6px}
+.ratrow{display:flex; justify-content:space-between; align-items:baseline}
+.ratrow .lnk{background:none; border:0; color:var(--accent,#8B3A1F); cursor:pointer; font:inherit; font-size:13px; padding:0}
+textarea#basis{min-height:170px; line-height:1.5}
+.valhead{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px}
+.vlog{width:100%; border-collapse:collapse; font-size:13px}
+.vlog th{text-align:left; color:#5f6368; font-weight:600; padding:6px 8px; border-bottom:1px solid #e3ded2}
+.vlog td{padding:6px 8px; border-bottom:1px solid #f0ece3}
+.vlog .r{text-align:right}
+.valbox{margin-top:14px; display:flex; gap:12px; align-items:center; padding:12px 14px; border:1px solid #d9d4c7; border-radius:6px; cursor:pointer; background:#fff}
+.valbox input{width:20px; height:20px; accent-color:#8B3A1F; cursor:pointer}
+.valbox span{display:flex; flex-direction:column; gap:2px; font-size:14px}
+.valbox small{color:#5f6368; font-size:13px}
+.valbox.on{background:#eef6f2; border-color:#9cc9b4; cursor:default}
+.chk{margin-top:16px; padding:10px 12px; border-radius:6px; background:var(--warn-bg); color:var(--warn-ink); font-size:14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.setall{margin-top:20px}
+.same{margin-top:22px; font-size:16px; padding:14px 16px; background:var(--paper); border-radius:6px}
+.same b{font-size:18px}
+.lnk{background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; cursor:pointer; font-size:14px; margin-left:8px}
+.dollar{position:relative; display:inline-block}
+.dollar::before{content:"$"; position:absolute; left:9px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:14px; pointer-events:none}
+.dollar input{padding-left:20px!important}
+table.mt{margin-top:22px; max-width:560px}
+table.mt td{border-bottom:0; padding:3px 8px}
+table.mt th{border-bottom:1px solid var(--rule)}
+table.mt tr.fyrow td{border-bottom:0; padding-top:14px; color:var(--ink-2); font-size:13px}
+table.mt tr.pasttog td{padding:8px 8px 6px}
+table.mt tr.pasttog .lnk{margin-left:0; font-size:13px}
+table.mt input{width:130px; font-variant-numeric:tabular-nums}
+.tag{font-size:12px; color:var(--muted); white-space:nowrap}
+.tag.w{color:var(--warn-ink); font-weight:700}
+.kpicard{margin-top:14px; position:sticky; top:var(--bandh,68px); z-index:58; box-shadow:0 -14px 0 0 var(--page), 0 4px 10px rgba(0,0,0,.10)}
+.views{display:flex; gap:4px; margin-left:18px; align-self:stretch; align-items:stretch}
+.views button{background:transparent; border:0; border-bottom:3px solid transparent; color:#D2D0CE; font-size:15px; padding:8px 14px 6px; border-radius:0}
+.views button:hover{color:#fff}
+.views button[aria-selected="true"]{color:#fff; font-weight:700; border-bottom-color:#E9A07F}
+body.view-over .v-inputs, body.view-inputs .v-over{display:none!important}
+/* P41 (22-Dec): Overview is the official Power BI cash flow page, embedded; "Numbat forecast" is the tool's own chart and register */
+body.view-pbi .v-over, body.view-pbi .v-inputs, body.view-pbi .kpicard{display:none!important}
+body:not(.view-pbi) .v-pbi{display:none!important}
+.pbicard{margin-top:14px}
+.pbistat{font-size:13px; color:var(--muted)}
+.pbistat.bad{color:var(--bad-ink)}
+.pbiframe{height:calc(100vh - var(--bandh,68px) - 120px); min-height:620px; border-radius:6px; overflow:hidden; background:var(--card)}
+.pbiframe iframe{border:0}
+body.view-inputs .kpicard{display:none!important}
+#segSlotIn{margin-left:auto; display:flex; align-items:center; padding:4px 0}
+.tabs #segSlotIn .seg button{padding:6px 12px; font-size:13px; border-bottom:0; border-right:1px solid var(--rule-2); background:var(--card); color:var(--ink-2); font-weight:400}
+.tabs #segSlotIn .seg button:last-child{border-right:0}
+.tabs #segSlotIn .seg button[aria-pressed="true"]{background:var(--accent); color:#fff; font-weight:600}
+@media (max-width:760px){ .band{flex-wrap:wrap} .views{margin-left:0; order:3; width:100%} }
+@media (prefers-color-scheme: dark){ .seg button[aria-pressed="true"], .ents button[aria-pressed="true"], .kinds button[aria-pressed="true"], .btn-primary{color:#1A1A1A} table.rg th{background:#2B3A4A} }
+.below{display:flex; flex-direction:column; gap:14px; margin-top:14px}
+
+table.mt{border-collapse:collapse; width:100%; max-width:620px; font-size:14px; margin-top:4px}
+table.mt th{font-size:13px; font-weight:700; color:var(--ink-2); text-align:left; padding:6px 8px; border-bottom:1.5px solid var(--rule-2); position:sticky; top:0; background:var(--card)}
+table.mt th.r, table.mt td.r{text-align:right}
+table.mt td{padding:4px 8px; border-bottom:1px solid var(--rule); white-space:nowrap}
+table.mt td.muted, table.mt tr.pastrow td{color:var(--muted)}
+table.mt tr.fyrow td{font-weight:700; color:var(--accent); padding-top:12px; border-bottom:1.5px solid var(--rule-2)}
+table.mt tr.nowrow td{background:var(--accent-wash)}
+table.mt input{width:130px; font-size:14px; padding:6px 8px; border:1px solid var(--rule-2); border-radius:4px; background:var(--card); text-align:right; color:var(--ink); font-family:var(--ui)}
+table.mt input::-webkit-outer-spin-button, table.mt input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+table.mt input{-moz-appearance:textfield; appearance:textfield}
+table.mt input.chg{border-color:var(--warn-ink); background:var(--warn-bg); color:var(--warn-ink); font-weight:700}
+table.mt input.auto{color:var(--muted); font-style:italic}
+table.mt input.bad{border-color:var(--bad-ink); background:var(--bad-bg)}
+table.mt{max-width:760px}
+table.mt td{padding:3px 8px}
+table.mt input{padding:4px 8px; width:120px}
+table.mt td.note{font-size:13px; color:var(--muted); white-space:normal}
+.setall{display:flex; align-items:center; gap:8px; margin-top:16px; font-size:14px; flex-wrap:wrap}
+.setall input{width:130px; font-size:14px; padding:6px 8px; border:1px solid var(--rule-2); border-radius:4px; background:var(--card); text-align:right; color:var(--ink); font-family:var(--ui)}
+.layout{grid-template-columns:minmax(0,1fr)!important}
+.bucket-h{background:var(--band); border-bottom:none; padding:10px 22px; margin-top:10px; align-items:center}
+.bucket-h:first-child{margin-top:0}
+.bucket-n{color:#fff !important; font-size:14px !important; font-weight:700; letter-spacing:0 !important; text-transform:none !important}
+.bucket-t{color:#fff !important; font-size:14px !important; font-weight:700}
+table.mt tr.pastrow td{color:#8a8f96; background:#f4f3ef}
+table.mt tr.pastrow td:first-child{font-style:italic}
+/* KK 17-Dec: fewer colours. Palette = charcoal band, rust accent, greys. */
+.row[aria-current="true"]{background:#EEECE7; box-shadow:inset 3px 0 0 var(--accent)}
+.row-e .chgd, .tag.w{color:var(--accent)}
+.badge{background:var(--accent); color:#fff}
+table.mt tr.nowrow td{background:#EEECE7; font-weight:600}
+table.mt input.chg, .m input.chg{border-color:var(--accent); background:#fff; color:var(--accent)}
+.dirty{background:var(--accent); color:#fff}
+table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding:8px; border-top:1px solid #E2BFAF; border-bottom:1px solid #E2BFAF}
+.tog{width:100%; text-align:left; border:0; cursor:pointer; font:inherit}
+.bucket-h .chev, .ent-h .chev{width:14px; display:inline-block; font-size:12px}
+.bucket-h .chev{color:#fff}
+.ent-h{display:flex; gap:8px; align-items:center; padding:8px 22px 8px 30px; background:#EEECE7; border-bottom:1px solid var(--rule)}
+.ent-n{flex:1; font-weight:700; font-size:14px; color:var(--ink)}
+.ent-t{font-weight:700; font-size:14px; color:var(--ink)}
+.row.lvl3{padding-left:52px}
+</style>
+</head>
+<body>
+
+<div class="page">
+<header class="band">
+  <img src="numbat-half.svg" alt="">
+  <div class="band-t"><b>Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
+  <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="over" role="tab">Numbat forecast</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
+  <div class="band-r"><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
+</header>
+<section class="card v-pbi pbicard">
+  <div class="card-h"><h2>Cash flow forecast, from Power BI</h2>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="pbistat" id="pbiStat"></span><button class="btn btn-primary" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button></div></div>
+  <div class="pbiframe" id="pbiFrame"></div>
+</section>
+<section class="card kpicard"><div class="card-h" style="margin:0"><div class="headline" id="headline"></div><div class="seg" id="entSeg2" role="group" aria-label="Entity"><button data-ent="">All</button><button data-ent="Petrelis Nominees">Family Trust</button><button data-ent="Demar P/L">Demar P/L</button><button data-ent="Super Fund">Super Fund</button><button data-ent="EA&amp;M" title="Manny and Marina's own Westpac account">EA&amp;M</button></div></div><div class="stats" id="stats"></div></section>
+  <section class="card v-over"><div class="card-h"><h2 id="byEntTitle">Cash out by entity</h2></div><div class="reg" id="byEnt"></div></section>
+<div class="layout v-over">
+<main>
+  <section class="card">
+    <div class="card-h"><h2 id="chartTitle">Cash in and out by month</h2>
+      <div class="seg" id="hzSeg" role="group" aria-label="Months ahead"><button data-hz="12">Next 12 months</button><button data-hz="99" id="hzAll">To end of FY</button></div></div>
+    <div id="flowChart" class="chart"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--inA)"></i>Cash in, actual</span>
+      <span><i class="sw" style="background:var(--inF)"></i>Cash in, forecast</span>
+      <span><i class="sw" style="background:var(--outA)"></i>Cash out, actual</span>
+      <span><i class="sw" style="background:var(--outF)"></i>Cash out, forecast</span>
+      <span><i class="sw line"></i>Bank balance</span>
+      <span><i class="sw dash"></i>Bank balance, forecast</span>
+    </div>
+  </section>
+</main>
+<aside class="rail" hidden>
+  <div class="card"><h3>Entity</h3>
+    <div class="ents" id="entSeg" role="group" aria-label="Entity">
+      <button data-ent="" aria-pressed="true">All</button>
+      <button data-ent="Petrelis Nominees" aria-pressed="false">Family Trust</button>
+      <button data-ent="Demar P/L" aria-pressed="false">Demar P/L</button>
+      <button data-ent="Super Fund" aria-pressed="false">Super Fund</button>
+    </div></div>
+</aside>
+</div>
+<div class="below">
+  <section class="card v-over">
+    <div class="card-h"><h2>Cash flow register</h2><div class="seg" id="fySeg" role="group" aria-label="Financial year"></div></div>
+    <div class="reg" id="register"></div>
+  </section>
+  <section class="card work v-inputs">
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="out" aria-selected="true">Spending Assumptions</button>
+      <button role="tab" data-tab="in" aria-selected="false">Property Sales Assumption</button>
+      <div id="segSlotIn"></div>
+    </div>
+    <div class="pane" id="pane"></div>
+  </section>
+</div>
+</div>
+
+<div class="bar" id="bar" hidden>
+  <div class="bar-s" id="barMsg">Loading…</div>
+  <button class="btn" id="btnDiscard" disabled>Discard changes</button>
+  <button class="btn btn-primary" id="btnReview" disabled>Confirmed No Changes</button>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg-b">
+    <h3>Save these spending changes</h3>
+    <p class="hint" id="dlgSum"></p>
+    <div id="dlgList"></div>
+    <div id="dlgMsg"></div>
+    <details style="margin-top:10px"><summary class="hint">Show the database update</summary><pre class="sql" id="dlgSql"></pre></details>
+  </div>
+  <div class="dlg-f">
+    <button class="btn" id="dlgCancel">Cancel</button>
+    <button class="btn btn-primary" id="dlgGo">Save to the budget</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+const ENT_LABEL = {"EA&M":"EA&M","Petrelis Nominees":"Family Trust","Demar P/L":"Demar P/L","Super Fund":"Super Fund"};
+const BUCKETS = {DIST:"Distributions to beneficiaries", PEN:"Pensions", TAX:"Tax payments", BEN:"Beneficiary living costs", PL:"Petrelis Group Running Costs"};
+const BUCKET_ORDER = ["DIST","PEN","TAX","BEN","PL"];
+const KIND = {known:"Known bill", decided:"Decided", run_rate:"Same as last year", off:"Off"};
+const KIND_HELP = {
+  known:"A one-off or fixed bill. Once it is paid early (within 15%, up to 4 months ahead), the forecast drops it.",
+  decided:"An amount you set. It stays exactly as entered.",
+  run_rate:"Each future month copies what was paid in the same month last year. With under 12 months of history it uses the monthly average.",
+  off:"Not expected. The forecast uses $0."
+};
+
+let busy = false, xferLid = null;   // xferLid: EA&M money moved into the group, kept off the bars
+let D = null;                 // loaded data
+let ent = "";                 // entity filter, "" = all
+let tab = "out";
+let inSort = {k:"tot", dir:-1};
+const fyOpen = new Map();   // FY band open/closed in the line detail (KK 22-Dec: current FY open, later FYs closed)
+let selLine = null, selMonth = null, showOff = false, showPast = false, editMonths = new Set(), hz = 12, fyStart = null;
+const regOpen = new Set();
+let view = location.hash === "#inputs" ? "inputs" : location.hash === "#numbat" ? "over" : "pbi";
+const edits = new Map();      // budget_id -> {amt, kind}
+const basisEdit = new Map();  // line_id -> text
+const confirmed = new Set();  // budget_ids confirmed as-is (decided_by rule -> KK)
+const inc = {distPct:0, saleOff:new Set(), delay:new Map()};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sqlStr = (s) => "'" + String(s).replace(/'/g,"''") + "'";
+const money = (n) => (n < 0 ? "-" : "") + "$" + Math.abs(Math.round(n)).toLocaleString("en-AU");
+const short = (n) => { const a = Math.abs(n), s = n < 0 ? "-" : "";
+  if (a >= 1e6) return s + "$" + (a/1e6).toFixed(a >= 1e7 ? 0 : 1) + "m";
+  if (a >= 1e3) return s + "$" + Math.round(a/1e3) + "k";
+  return s + "$" + Math.round(a); };
+const addM = (iso, k) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0,10); };
+const diffM = (a, b) => (+b.slice(0,4) - +a.slice(0,4)) * 12 + (+b.slice(5,7) - +a.slice(5,7));
+const mLbl = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU",{month:"short", timeZone:"UTC"}) + "-" + iso.slice(2,4);
+const endLbl = () => mLbl(D.months[D.months.length - 1]);
+const entOk = (e) => ent ? e === ent : true;   // KK 17-Dec: All includes EA&M
+const isSale = (t) => t !== "Distribution" && t !== "Pension" && t !== "Bank";
+
+/* P41 (22-Dec-2026): the website asks the "numbat" back-end function, signed in with Microsoft, instead of sending SQL
+   through the Claude connector. The SQL now lives in the database functions numbat_load / numbat_save etc.
+   (petrelis-reporting supabase/migrations/20261222_91_numbat_site_rpc.sql). */
+const api = (op, args) => window.numbat.api(op, args);
+
+/* ---------- load ---------- */
+async function load(keep = false){
+  $("barMsg").textContent = "Loading…";
+  try{
+    const R = await api("load");
+    const {meta, budget, lines, bank, unm, fva, eam} = R, act0 = R.act, inRows0 = R.inRows;
+    // EA&M (Manny and Marina's own account): actuals from the bank export, pensions in from the Super Fund budget
+    const act = act0.slice(), inRows = inRows0.slice();
+    const eamLid = (k) => { const L = lines.find(l => l.ent === "EA&M" && l.line.includes(k)); return L ? L.lid : null; };
+    const eamLine = {transfer: eamLid("Transfers"), other: eamLid("Card timing")};   // other lines come from public.eam_line_rule by id
+    xferLid = eamLine.transfer;
+    for (const r of eam){
+      if (r.k === "in"){ inRows.push({ent:"EA&M", inv:"eam-bank", name:"Money in (bank)", type:"Bank", m:r.m, af:"Actual", amt:+r.amt}); continue; }
+      const lid = (r.k in eamLine) ? eamLine[r.k] : +r.k; if (lid) act.push({lid, m:r.m, amt:+r.amt});
+    }
+    for (const b of budget){
+      if (b.ent !== "Super Fund" || !/Pension - (Marina|Emanuel)/.test(b.line) || b.m < meta[0].m0) continue;
+      const who = b.line.match(/Pension - (\w+)/)[1];
+      if (+b.amt) inRows.push({ent:"EA&M", inv:"eam-pen-" + who, name:"Pension from Super Fund - " + who, type:"Pension", m:b.m, af:"Forecast", amt:+b.amt});
+    }
+    const today = meta[0].today, m0 = meta[0].m0;
+    const months = []; for (let k = -6; ; k++){ const mm = addM(m0, k); if (k >= 18 && mm.slice(5,7) === "07") break; months.push(mm); }
+    const lineMap = new Map(lines.map(l => [l.lid, l]));
+    const actMap = new Map(); for (const a of act) actMap.set(a.lid + "|" + a.m, (actMap.get(a.lid + "|" + a.m) || 0) + a.amt);
+    const fvaRows = fva.filter(r => r.a !== null);
+    D = {today, m0, months, budget: budget.map(r => ({...r, amt:+r.amt, plan:+r.plan})), lineMap, actMap,
+         act, inRows: inRows.map(r => ({...r, amt:+r.amt})), bank, unm, fva, fvaRows};
+    if (!keep){ edits.clear(); basisEdit.clear(); confirmed.clear(); }
+    D.vlog = R.vlog || [];
+    render();
+    $("barMsg").textContent = "No unsaved changes.";
+    $("stamp").innerHTML = `<span class="dot"></span>Updated ${new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"})}`;
+  }catch(e){
+    $("pane").innerHTML = banner(explain(e, "read"));
+    $("barMsg").textContent = "Load failed.";
+  }
+}
+
+function explain(err, phase){
+  const c = err && err.code, write = phase === "write";
+  if (c === "signin") return {k:"warn", h:"Sign in again", p:"Your Microsoft sign-in has run out. Refresh the page to sign in." + (write ? " Your changes are still here." : "")};
+  if (c === "not_allowed") return {k:"bad", h:"This account can't open Numbat", p:(err.message || "") + " Sign out, then sign in with your Petrelis account."};
+  if (c === "network") return write ? {k:"warn", h:"Not sure it saved", p:"The connection dropped. Check the amounts after the page reloads."} : {k:"warn", h:"No connection", p:"Numbat will load again when the connection is back."};
+  if (c === "not_granted" || c === "consent_required") return {k:"warn", h:"Supabase access not approved yet", p:"Approve the connector prompt, then press Reload."};
+  if (c === "server_not_connected") return {k:"warn", h:"Supabase connector not connected", p:"Connect Supabase in claude.ai connector settings, then reload."};
+  if (c === "tool_error") return {k:"bad", h:"Supabase rejected the query", p:(err.message || "No message.") + (write ? " Nothing was saved; your changes are still here." : "")};
+  if (c === "server_unavailable" || c === "upstream_error")
+    return write ? {k:"warn", h:"Not sure it saved", p:"Supabase did not confirm. Press Reload and check the amounts before saving again."}
+                 : {k:"warn", h:"Supabase is unreachable", p:"Press Reload in a moment."};
+  return {k:"bad", h:write ? "Could not save" : "Could not load", p:(err && err.message) || "No detail returned."};
+}
+const banner = (o) => `<div class="msg msg-${o.k}"><h4>${esc(o.h)}</h4><p>${esc(o.p)}</p></div>`;
+
+/* ---------- spending model ---------- */
+function runRate(r){
+  const L = D.lineMap.get(r.lid);
+  if (r.m <= D.m0) return r.plan;
+  const rrf = (L && L.rrf) || "2025-07-01";
+  const n = diffM(rrf, D.m0);
+  if (n >= 12){
+    const back = addM(r.m, -12) < D.m0 ? addM(r.m, -12) : addM(r.m, -24);
+    return Math.max(0, Math.round((D.actMap.get(r.lid + "|" + back) || 0) * 100) / 100);
+  }
+  if (n > 0){
+    let t = 0; for (let k = 0; k < n; k++) t += D.actMap.get(r.lid + "|" + addM(rrf, k)) || 0;
+    return Math.max(0, Math.round(t / n * 100) / 100);
+  }
+  return r.plan;
+}
+function kindOf(r){ const e = edits.get(r.id); return e ? e.kind : r.kind; }
+function origBasis(L){ const f = L.fut || []; return ((f.find(r => eff(r) > 0 || (+r.amount || 0) > 0) || f[0] || L.rows[0] || {}).basis || ""); }
+function eff(r){
+  const e = edits.get(r.id);
+  if (!e) return r.amt;
+  if (e.kind === "off") return 0;
+  if (e.kind === "run_rate") return runRate(r);
+  return e.amt;
+}
+const paid = (lid, m) => D.actMap.get(lid + "|" + m) || 0;
+
+function linesView(){
+  const m = new Map();
+  for (const r of D.budget){
+    if (!m.has(r.lid)) m.set(r.lid, {lid:r.lid, ent:r.ent, bucket:r.bucket, line:r.line, code:r.code, rows:[]});
+    m.get(r.lid).rows.push(r);
+  }
+  for (const L of m.values()){
+    L.fut = L.rows.filter(r => r.m >= D.m0);
+    L.total = L.fut.reduce((s, r) => s + eff(r), 0);
+    { const fy0 = fyOf(D.m0); let t = 0;
+      for (let m = fy0; m < D.m0; m = addM(m, 1)) t += paid(L.lid, m);
+      // KK 22-Dec: this month counts what is already paid when it beats the forecast (a Dec actual with a $0 Dec forecast showed $0)
+      for (const r of L.fut) if (fyOf(r.m) === fy0) t += r.m === D.m0 ? Math.max(eff(r), paid(L.lid, r.m)) : eff(r);
+      L.fyTot = t; }
+    const ks = new Set(L.fut.map(kindOf));
+    L.kind = ks.size === 1 ? [...ks][0] : "mixed";
+    L.dirty = L.rows.some(r => edits.has(r.id) || confirmed.has(r.id)) || basisEdit.has(L.lid);
+    L.basis = basisEdit.has(L.lid) ? basisEdit.get(L.lid) : (origBasis(L));
+    { const li = D.lineMap.get(L.lid); L.retired = !!(li && (li.retired === true || li.retired === "true" || li.retired === "t"));
+      let rec = 0; for (let k = -3; k <= 0; k++) rec += Math.abs(paid(L.lid, addM(D.m0, k)));
+      L.recent = rec > 0; }
+  }
+  return [...m.values()];
+}
+
+/* ---------- monthly series ---------- */
+function series(){
+  const delay = (inv) => inc.delay.get(inv) || 0;
+  const out = {}, outPaid = {}, inF = {}, inA = {}, xfer = {};
+  for (const m of D.months){ out[m] = 0; outPaid[m] = 0; inF[m] = 0; inA[m] = 0; }
+  // spending: past = paid; current = paid + rest of budget; future = budget
+  const lines = linesView().filter(L => entOk(L.ent));
+  const lids = new Set(lines.map(L => L.lid));
+  for (const a of D.act){
+    if (!(a.m in outPaid)) continue;
+    const L = D.lineMap.get(a.lid); if (!L || !entOk(L.ent)) continue;
+    if (a.lid === xferLid){ if (ent === "EA&M") xfer[a.m] = (xfer[a.m] || 0) + a.amt; continue; }  // inside All it is money moving within the family: no effect
+    if (a.m <= D.m0) outPaid[a.m] += a.amt;
+  }
+  for (const L of lines) for (const r of L.rows){
+    if (r.m === D.m0) out[r.m] += Math.max(0, eff(r) - paid(r.lid, r.m));
+    else if (r.m > D.m0) out[r.m] += eff(r);
+  }
+  // income
+  for (const r of D.inRows){
+    if (!entOk(r.ent)) continue;
+    if (r.af === "Actual"){ if (r.m in inA) inA[r.m] += r.amt; continue; }
+    const sale = isSale(r.type);
+    if (sale && inc.saleOff.has(r.inv)) continue;
+    let m = r.m, amt = r.amt;
+    if (sale && delay(r.inv)) m = addM(m, delay(r.inv));
+    if (r.type === "Distribution") amt = amt * (1 + inc.distPct / 100);
+    if (m in inF) inF[m] += amt;
+  }
+  // balance
+  const bank = D.bank.filter(b => entOk(b.ent)).reduce((s, b) => s + b.bal, 0);
+  const bal = {}; let run = bank;
+  for (const m of D.months){ if (m < D.m0) continue; run += inF[m] - out[m]; bal[m] = run; }
+  // past month-end balances, worked back from today's bank balance using what was actually paid in and out
+  const balPast = {}; let back = bank - (inA[D.m0] - outPaid[D.m0] - (xfer[D.m0] || 0));
+  for (let k = D.months.indexOf(D.m0) - 1; k >= 0; k--){ const m = D.months[k]; balPast[m] = back; back -= inA[m] - outPaid[m] - (xfer[m] || 0); }
+  return {out, outPaid, inF, inA, bal, balPast, bank, lids};
+}
+
+/* ---------- render ---------- */
+function updateBar(n){
+  if (n == null) n = edits.size + confirmed.size + basisEdit.size;
+  const b = $("btnReview");
+  b.textContent = n ? "Update" : "Confirmed No Changes";
+  b.disabled = busy || (!n && !(view === "inputs" && tab === "out" && selLine != null));
+}
+function render(){
+  if (!D) return;
+  const S = series();
+  applyView(); renderStats(S); renderByEnt(); renderCharts(S); renderRegister(S); renderMonth(S);
+  for (const b of $("entSeg").children) b.setAttribute("aria-pressed", String(b.dataset.ent === ent));
+  { const seg = $("entSeg2"), want = view === "inputs" ? $("segSlotIn") : document.querySelector(".kpicard .card-h"); if (seg.parentElement !== want) want.appendChild(seg); }
+  for (const b of $("entSeg2").children) b.setAttribute("aria-pressed", String(b.dataset.ent === ent));
+  for (const b of $("hzSeg").children) b.setAttribute("aria-pressed", String(+b.dataset.hz === hz));
+  $("hzAll").textContent = "To " + endLbl();
+  for (const b of $("tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  // KK 22-Dec: Needs a decision and Forecast vs actual tabs removed
+  if (tab === "out") renderOut(); else if (tab === "in") renderIn(); else if (tab === "todo") renderTodo(); else { tab = "out"; renderOut(); }
+  const n = edits.size + confirmed.size + basisEdit.size;
+  const sc = inc.distPct || inc.saleOff.size || inc.delay.size;
+  updateBar(n);
+  $("btnDiscard").disabled = !sc || busy; $("btnDiscard").hidden = !sc; $("btnDiscard").textContent = "Clear assumptions";
+  $("btnReload").disabled = !!n || busy; $("btnReload").title = n ? "Save or discard your changes first" : "";
+  const dirty = !!sc; $("bar").hidden = !dirty; document.body.classList.toggle("has-changes", dirty);
+  if (sc) $("barMsg").textContent = "Property sales assumptions are on (these are never saved).";
+  $("btnReview").hidden = true;
+}
+
+const big = (n) => { const a = Math.abs(n), s = n < 0 ? "−" : "";
+  if (a >= 1e6) return s + "$" + (a / 1e6).toFixed(2) + "m";
+  if (a >= 1e3) return s + "$" + Math.round(a / 1e3).toLocaleString("en-AU") + "k";
+  return s + "$" + Math.round(a); };
+const fyOf = (m) => (+m.slice(5,7) >= 7 ? +m.slice(0,4) : +m.slice(0,4) - 1) + "-07-01";
+const fyLbl = (f) => "FY" + String(+f.slice(0,4) + 1).slice(2);
+const dLong = (iso) => iso ? new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU",{day:"numeric", month:"short", year:"numeric", timeZone:"UTC"}) : "";
+const inM = (S, m) => S.inA[m] + S.inF[m];
+const outM = (S, m) => S.outPaid[m] + S.out[m];
+const endBal = (S, m) => m < D.m0 ? S.balPast[m] : S.bal[m];
+
+/* money in by holding and out by bucket, per month (same rules as the chart) */
+function breakdown(){
+  const ins = {}, outs = {};
+  for (const m of D.months){ ins[m] = new Map(); outs[m] = new Map(); }
+  for (const r of D.inRows){ if (!entOk(r.ent)) continue;
+    const sale = isSale(r.type); let mm = r.m, amt = r.amt;
+    if (r.af === "Forecast"){ if (sale && inc.saleOff.has(r.inv)) continue;
+      if (sale) mm = addM(mm, inc.delay.get(r.inv) || 0); else if (r.type === "Distribution") amt *= 1 + inc.distPct / 100; }
+    if (!ins[mm]) continue;
+    const k = r.name + (sale ? " (sale)" : ""); ins[mm].set(k, (ins[mm].get(k) || 0) + amt); }
+  for (const L of linesView()){ if (!entOk(L.ent) || L.lid === xferLid) continue;
+    for (const m of D.months){
+      const r = L.rows.find(x => x.m === m); const p = paid(L.lid, m);
+      const v = m < D.m0 ? p : m === D.m0 ? p + Math.max(0, (r ? eff(r) : 0) - p) : (r ? eff(r) : 0);
+      if (!v) continue;
+      const kb = BUCKETS[L.bucket] || L.bucket; outs[m].set(kb, (outs[m].get(kb) || 0) + v);
+      const kl = L.line + " · " + ENT_LABEL[L.ent]; outs[m].set("§" + kl, (outs[m].get("§" + kl) || 0) + v);
+    } }
+  return {ins, outs};
+}
+
+/* KK 22-Dec: forecast and actuals side by side for each entity, this FY (cash out) */
+function renderByEnt(){
+  const fy = fyOf(D.m0), fyEnd = addM(fy, 11), last = addM(D.m0, -1);
+  const ents = ["Petrelis Nominees", "Demar P/L", "Super Fund", "EA&M"];
+  const T = {}; for (const e of ents) T[e] = {a:0, f:0};
+  for (const L of linesView()){
+    if (L.lid === xferLid || !T[L.ent]) continue;
+    for (let m = fy; m <= fyEnd; m = addM(m, 1)){
+      const p = paid(L.lid, m), r = L.rows.find(x => x.m === m);
+      if (m <= D.m0) T[L.ent].a += p;
+      if (m === D.m0) T[L.ent].f += Math.max(0, (r ? eff(r) : 0) - p);
+      else if (m > D.m0) T[L.ent].f += r ? eff(r) : 0;
+    }
+  }
+  let pen = 0; for (const r of D.inRows) if (r.ent === "EA&M" && r.type === "Pension" && fyOf(r.m) === fy) pen += r.amt;
+  const tot = {a:0, f:0}; for (const e of ents){ tot.a += T[e].a; tot.f += T[e].f; }
+  $("byEntTitle").textContent = `Cash out by entity, ${fyLbl(fy)}`;
+  const td = (v, c) => `<td class="${c || ""}">${v ? money(v) : "–"}</td>`;
+  let h = `<table class="rg"><thead><tr><th>Entity</th><th>Actual, Jul to ${mLbl(D.m0)}</th><th class="fc">Forecast, ${mLbl(D.m0)} to ${mLbl(fyEnd)}</th><th class="fy">Full year</th></tr></thead><tbody>`;
+  for (const e of ents){
+    const on = ent === e;
+    h += `<tr data-ent="${esc(e)}" style="cursor:pointer${on ? ";font-weight:700" : ""}" title="Show ${esc(ENT_LABEL[e])} only"><td>${esc(ENT_LABEL[e])}${e === "Super Fund" && pen ? ` <span class="hint">(incl. pensions to EA&amp;M)</span>` : ""}</td>${td(T[e].a)}${td(T[e].f, "fc")}${td(T[e].a + T[e].f, "fy")}</tr>`;
+  }
+  h += `<tr class="tot"><td>All entities</td>${td(tot.a)}${td(tot.f, "fc")}${td(tot.a + tot.f, "fy")}</tr>`;
+  if (pen) h += `<tr><td>Of which pensions paid to EA&amp;M</td><td></td><td class="fc"></td>${td(pen, "fy")}</tr>`;
+  h += `</tbody></table><p class="hint" style="margin-top:8px">Actual = paid out of the bank (this month so far included). Forecast = the rest of the budget. EA&amp;M card spending is shown on the EA&amp;M lines (Pet Nom repays the cards). The Super Fund's pensions go into the EA&amp;M account and EA&amp;M spends from them, so in All the pensions are cash moving within the family: cash in for EA&amp;M matches them.</p>`;
+  $("byEnt").innerHTML = h;
+  for (const tr of $("byEnt").querySelectorAll("tr[data-ent]")) tr.onclick = () => { ent = ent === tr.dataset.ent ? "" : tr.dataset.ent; render(); };
+}
+
+function renderStats(S){
+  const fut = D.months.filter(m => m >= D.m0);
+  let low = fut[0]; for (const m of fut) if (S.bal[m] < S.bal[low]) low = m;
+  const lowV = Math.min(S.bal[low], S.bank);
+  const fy = fyOf(D.m0), fyEnd = addM(fy, 11), fyMonths = D.months.filter(m => fyOf(m) === fy);
+  const fyIn = fyMonths.reduce((s, m) => s + inM(S, m), 0), fyOut = fyMonths.reduce((s, m) => s + outM(S, m), 0);
+  const bd = D.bank.filter(b => entOk(b.ent)).map(b => b.d).sort().pop() || "";
+  const who = ent ? ENT_LABEL[ent] : "All entities";
+  const h = $("headline");
+  h.className = "headline" + (lowV < 0 ? " low" : "");
+  h.textContent = lowV < 0 ? `${who}: cash runs short in ${mLbl(low)} on this plan`
+    : `${who}: cash stays above ${short(Math.floor(lowV / 1e5) * 1e5)} to ${endLbl()}`;
+  $("subline").textContent = `Bank balances to ${dLong(bd)} · working figures, Power BI is the official one`;
+  const fyE = S.bal[fyEnd];
+  const tile = (l, v, n) => `<div><span class="stat-l">${l}</span><span class="stat-v ${typeof v === "number" && v < 0 ? "low" : ""}">${typeof v === "number" ? big(v) : v}</span>${n ? `<span class="stat-n">${n}</span>` : ""}</div>`;
+  $("stats").innerHTML =
+    tile("Cash at bank today", S.bank, dLong(bd)) +
+    tile("Lowest point", lowV, lowV === S.bank ? "today" : mLbl(low)) +
+    tile(`Cash at 30 June ${fyEnd.slice(0,4)}`, fyE, fyLbl(fy) + " end") +
+    tile(`${fyLbl(fy)} cash in`, fyIn, "paid plus forecast") +
+    tile(`${fyLbl(fy)} cash out`, fyOut, "paid plus forecast") +
+    reviewTile() + topupTile();
+}
+
+/* KK 22-Dec: how many forecast lines KK has reviewed (click to open Inputs) */
+function reviewTile(){
+  const ls = linesView().filter(L => entOk(L.ent) && !L.retired && L.lid !== xferLid && (L.total !== 0 || L.recent));
+  const done = ls.filter(L => valOf(L.lid)).length;
+  return `<div data-goinputs="1" style="cursor:pointer" title="Open Inputs and assumptions"><span class="stat-l">Forecast lines reviewed</span><span class="stat-v">${done} of ${ls.length}</span><span class="stat-n">${ls.length - done ? (ls.length - done) + " still to review ▸" : "all reviewed"}</span></div>`;
+}
+/* KK 22-Dec: the EA&M top-up the group will need (pensions in less EA&M costs), hidden inside All because it moves within the family */
+function topupFor(fy){
+  let pen = 0, cost = 0;
+  for (const r of D.inRows) if (r.ent === "EA&M" && r.type === "Pension" && fyOf(r.m) === fy) pen += r.amt;
+  for (const L of linesView()){ if (L.ent !== "EA&M" || L.lid === xferLid) continue;
+    for (let m = fy; m <= addM(fy, 11); m = addM(m, 1)){ const p = paid(L.lid, m), r = L.rows.find(x => x.m === m);
+      cost += m < D.m0 ? p : m === D.m0 ? Math.max(p, r ? eff(r) : 0) : (r ? eff(r) : 0); } }
+  return Math.max(0, cost - pen);
+}
+function topupTile(){
+  if (ent && ent !== "EA&M") return "";
+  const f0 = fyOf(D.m0), f1 = addM(f0, 12), a = topupFor(f0), b = topupFor(f1);
+  return `<div title="EA&M costs and tax less the minimum pensions the Super Fund pays them"><span class="stat-l">EA&amp;M top-up needed</span><span class="stat-v">${a ? big(a) : "$0"}</span><span class="stat-n">${fyLbl(f0)}; ${fyLbl(f1)} ${b ? big(b) : "$0"}</span></div>`;
+}
+
+function niceMax(v){ // a top value that divides into 4 round steps
+  if (!(v > 0)) return 4;
+  const step = v / 4, p = Math.pow(10, Math.floor(Math.log10(step)));
+  for (const f of [1, 2, 2.5, 5, 10]) if (f * p >= step) return f * p * 4;
+  return 40 * p;
+}
+
+function renderCharts(S){
+  const box = $("flowChart"); const W = Math.max(520, box.clientWidth || 900), H = 430;
+  const months = D.months.slice(0, D.months.indexOf(D.m0) + hz);
+  $("chartTitle").textContent = `Cash in and out by month: last 6, ${hz > 90 ? "through " + endLbl() : "next " + hz}`;
+  const padL = 64, padR = 66, top = 18, bot = 58, n = months.length, slot = (W - padL - padR) / n;
+  const x = (i) => padL + i * slot;
+  const i0 = months.indexOf(D.m0);
+  const bars = months.flatMap(m => [inM(S, m), outM(S, m)]);
+  const bals = months.map(m => endBal(S, m)).concat([S.bank]);
+  const maxL = niceMax(Math.max(...bars, 1)), maxR = niceMax(Math.max(...bals, 1));
+  const neg = Math.max(0, -Math.min(...bals)) / maxR;           // share of the right axis below zero
+  const negF = neg ? Math.ceil(neg * 4) / 4 : 0;                // whole steps below zero, same on both sides
+  const plotH = H - top - bot, zeroY = top + plotH * (1 / (1 + negF));
+  const yL = (v) => zeroY - v / maxL * (zeroY - top), yR = (v) => zeroY - v / maxR * (zeroY - top);
+  let g = "";
+  if (selMonth && months.includes(selMonth)) g += `<rect x="${x(months.indexOf(selMonth))}" y="${top - 8}" width="${slot}" height="${plotH + 8}" fill="var(--accent-wash)"/>`;
+  for (let k = -negF * 4; k <= 4; k++){
+    const yy = zeroY - k / 4 * (zeroY - top);
+    g += `<line x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}" stroke="${k === 0 ? "var(--rule-2)" : "var(--rule)"}" ${k ? 'stroke-dasharray="2 3"' : ""}/>`;
+    g += `<text x="${padL - 8}" y="${yy + 4}" text-anchor="end">${big(maxL * k / 4)}</text>`;
+    g += `<text x="${W - padR + 8}" y="${yy + 4}">${big(maxR * k / 4)}</text>`;
+  }
+  const bw = Math.min(16, slot * 0.34);
+  months.forEach((m, i) => {
+    const cx = x(i) + slot / 2;
+    const col = (x0, a, f, cA, cF) => { let o = "";
+      const ya = yL(a), yf = yL(a + f);
+      if (a > 0) o += `<rect x="${x0}" y="${ya}" width="${bw}" height="${zeroY - ya}" fill="${cA}"/>`;
+      if (f > 0) o += `<rect x="${x0}" y="${yf}" width="${bw}" height="${ya - yf}" fill="${cF}"/>`;
+      return o; };
+    g += col(cx - bw - 1, Math.max(S.inA[m], 0), Math.max(S.inF[m], 0), "var(--inA)", "var(--inF)");
+    g += col(cx + 1, S.outPaid[m], S.out[m], "var(--outA)", "var(--outF)");
+    g += `<text transform="translate(${cx + 4},${H - bot + 14}) rotate(-40)" text-anchor="end">${mLbl(m)}</text>`;
+  });
+  // today marker
+  const tx = x(i0);
+  g += `<line x1="${tx}" x2="${tx}" y1="${top - 8}" y2="${zeroY + (H - bot - zeroY)}" stroke="var(--muted)" stroke-dasharray="4 3"/>`;
+  g += `<text x="${tx + 5}" y="${top + 4}" style="fill:var(--muted)">Today</text>`;
+  // balance: solid for the past, dotted for the forecast
+  const past = months.slice(0, i0).map((m, i) => [x(i) + slot / 2, yR(S.balPast[m])]);
+  past.push([tx, yR(S.bank)]);
+  const fut = [[tx, yR(S.bank)]].concat(months.slice(i0).map((m, k) => [x(i0 + k) + slot / 2, yR(S.bal[m])]));
+  const P = (a) => a.map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
+  g += `<polyline fill="none" stroke="var(--card)" stroke-width="6" points="${P(past.concat(fut.slice(1)))}"/>`;
+  g += `<polyline fill="none" stroke="var(--balc)" stroke-width="2.2" stroke-linejoin="round" points="${P(past)}"/>`;
+  g += `<polyline fill="none" stroke="var(--balc)" stroke-width="2.2" stroke-dasharray="2 4" stroke-linecap="round" points="${P(fut)}"/>`;
+  // hover / click targets
+  months.forEach((m, i) => {
+    g += `<rect x="${x(i)}" y="${top - 8}" width="${slot}" height="${plotH + bot}" fill="transparent" data-m="${m}" style="cursor:pointer"><title>${mLbl(m)}
+In ${money(inM(S, m))}
+Out ${money(outM(S, m))}
+Bank at month end ${money(endBal(S, m))}${m < D.m0 ? " (worked back from today)" : ""}</title></rect>`;
+  });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Cash in and out by month with the bank balance">${g}</svg>`;
+}
+
+function renderRegister(S){
+  const fys = [...new Set(D.months.map(fyOf))].filter(f => D.months.filter(m => fyOf(m) === f).length >= 3);
+  if (!fyStart || !fys.includes(fyStart)) fyStart = fyOf(D.m0);
+  $("fySeg").innerHTML = fys.map(f => `<button data-fy="${f}" aria-pressed="${f === fyStart}">${fyLbl(f)}</button>`).join("");
+  const months = D.months.filter(m => fyOf(m) === fyStart);
+  const B = breakdown();
+  const sum = (f) => months.reduce((s, m) => s + f(m), 0);
+  const cell = (m, v) => `<td class="${m >= D.m0 ? "fc" : ""}">${v ? money(v) : ""}</td>`;
+  let h = `<table class="rg"><thead><tr><th>${fyLbl(fyStart)}</th>${months.map(m => `<th data-m="${m}" class="${m === selMonth ? "sel" : ""}" title="Highlight ${mLbl(m)} on the chart">${mLbl(m)}</th>`).join("")}<th class="fy">Total</th></tr></thead><tbody>`;
+  const row = (key, label, f, kids) => {
+    const open = regOpen.has(key);
+    h += `<tr><td>${kids ? `<span class="tg" data-tg="${key}">${open ? "−" : "+"}</span>` : ""}${label}</td>${months.map(m => cell(m, f(m))).join("")}<td class="fy">${money(sum(f))}</td></tr>`;
+    if (open && kids) for (const [k, kf] of kids) h += `<tr class="child"><td title="${esc(k)}">${esc(k)}</td>${months.map(m => cell(m, kf(m))).join("")}<td class="fy">${money(sum(kf))}</td></tr>`;
+  };
+  const keys = (src, filt) => { const t = new Map(); for (const m of months) for (const [k, v] of src[m]) if (filt(k)) t.set(k, (t.get(k) || 0) + v);
+    return [...t].sort((a, b) => b[1] - a[1]).map(([k]) => k); };
+  row("in", "Cash in", m => inM(S, m), keys(B.ins, () => true).map(k => [k, m => B.ins[m].get(k) || 0]));
+  const ordB = (k) => { const i = BUCKET_ORDER.map(b => BUCKETS[b]).indexOf(k); return i < 0 ? 99 : i; };
+  row("out", "Cash out", m => outM(S, m), keys(B.outs, k => !k.startsWith("§")).sort((a, b) => ordB(a) - ordB(b)).map(k => [k, m => B.outs[m].get(k) || 0]));
+  h += `<tr class="tot"><td>Net</td>${months.map(m => `<td>${money(inM(S, m) - outM(S, m))}</td>`).join("")}<td class="fy">${money(sum(m => inM(S, m) - outM(S, m)))}</td></tr>`;
+  h += `<tr><td>Bank at month end</td>${months.map(m => `<td class="${m >= D.m0 ? "fc" : ""}">${money(endBal(S, m))}</td>`).join("")}<td></td></tr>`;
+  h += `</tbody></table>`;
+  if (ent === "EA&M") h += `<p class="hint" style="margin-top:8px">Manny and Marina's own Westpac account (73-1190), from the bank export to ${dLong(D.bank.find(b => b.ent === "EA&M")?.d || D.today)}. It is included in All. Money moved into the group (the $2.24m in Sep-26) is left out of cash out; in All it nets to nothing. Pensions in come from the Super Fund pension budget.</p>`;
+  $("register").innerHTML = h;
+}
+
+function renderMonth(S){
+  if (!$("monthBox")) return;
+  const m = selMonth || D.m0;
+  const B = breakdown();
+  const list = (mp, f) => [...mp].filter(([k]) => f(k)).sort((a, b) => b[1] - a[1]).slice(0, 8)
+    .map(([k, v]) => `<div class="li"><span title="${esc(k.replace("§", ""))}">${esc(k.replace("§", ""))}</span><span class="num">${money(v)}</span></div>`).join("") || `<div class="hint">Nothing.</div>`;
+  const when = m < D.m0 ? "paid" : m === D.m0 ? "this month" : "forecast";
+  $("monthBox").innerHTML = `<h3>${mLbl(m)} <small>${when}</small></h3>
+    <div class="mtot"><span>Cash in</span><b>${money(inM(S, m))}</b><span>Cash out</span><b>${money(outM(S, m))}</b><span>Bank at month end</span><b>${money(endBal(S, m))}</b></div>
+    <div class="mb"><h4>Biggest money in</h4>${list(B.ins[m], () => true)}<h4>Biggest money out</h4>${list(B.outs[m], k => k.startsWith("§"))}</div>
+    <p class="hint">Click a month on the chart or the register to see it here.</p>`;
+}
+
+/* page views: Overview | Inputs and assumptions */
+$("stats").addEventListener("click", (e) => { if (e.target.closest("[data-goinputs]")){ view = "inputs"; tab = "out"; history.replaceState(null, "", "#inputs"); render(); window.scrollTo(0, 0); } });
+$("views").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; view = b.dataset.view; history.replaceState(null, "", view === "inputs" ? "#inputs" : view === "over" ? "#numbat" : location.pathname + location.search); render(); if (view === "pbi") pbiShow(); window.scrollTo(0, 0); });
+function applyView(){
+  document.body.classList.toggle("view-over", view === "over"); document.body.classList.toggle("view-inputs", view === "inputs"); document.body.classList.toggle("view-pbi", view === "pbi");
+  for (const b of $("views").children) b.setAttribute("aria-selected", String(b.dataset.view === view));
+}
+applyView();
+
+/* desktop app: the numbat as the taskbar / Dock / desktop icon, plus an install button */
+(async () => {
+  let desktop = null; try { desktop = await claude.use("desktop"); } catch {}
+  if (!desktop) return;
+  if (desktop.app && desktop.app.dock){
+    const img = new Image();
+    img.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 256;
+      c.getContext("2d").drawImage(img, 0, 0, 256, 256);
+      desktop.app.dock.setIcon(c.toDataURL("image/png")).catch(console.error); } catch (e) { console.error(e); } };
+    img.src = "numbat-half.svg";
+  }
+  if (desktop.install){
+    const st = await desktop.install.state().catch(() => "unavailable");
+    const btn = $("btnInstall");
+    if (st === "available"){
+      btn.hidden = false; btn.onclick = () => desktop.install.request().catch(console.error);
+    }
+  }
+})();
+$("entSeg2").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ent = b.dataset.ent; selLine = null; render(); });
+
+/* ---------- spending tab ---------- */
+const collapsed = new Set();
+const ENT_ORDER = ["Petrelis Nominees", "Demar P/L", "Super Fund", "EA&M"];
+function renderOut(){
+  const all = linesView().filter(L => entOk(L.ent));
+  const shown = all.filter(L => showOff || L.dirty || (!L.retired && (L.total !== 0 || L.recent)));
+  const hidden = all.length - shown.length;
+  if (!shown.some(L => L.lid === selLine) && shown.length){ const first = BUCKET_ORDER.map(b => shown.filter(L => L.bucket === b).sort((a, c) => c.total - a.total)[0]).find(Boolean); if (first) selLine = first.lid; }
+  const todoN = todoCount();
+  let h = todoN ? `<div class="sect" style="border-left:4px solid var(--rust,#a0461f);padding:8px 12px;margin-bottom:10px">${todoN} item${todoN>1?"s":""} need${todoN>1?"":"s"} a decision (unmatched payments or copied months). <button class="btn" data-tab-go="todo">Show</button></div>` : "";
+  h += `<div class="wrap"><div class="acctlist"><div style="display:flex;justify-content:space-between;padding:6px 14px;font-size:12px;font-weight:600;color:var(--ink-2);border-bottom:1px solid var(--rule)"><span>Account</span><span>${fyLbl(fyOf(D.m0))} total</span></div>`;
+  for (const b of BUCKET_ORDER){
+    // KK 22-Dec: Beneficiary living costs A to Z, with Boulevard then Dawesville at the bottom, each A to Z (codes follow this order); other groups biggest first
+    const house = (L) => /Boulevard/i.test(L.line) ? 1 : /Dawesville/i.test(L.line) ? 2 : 0;
+    const nm = (L) => String(L.line).replace(/^.*·\s*/, '').replace(/\s*\([^)]*\)\s*$/, '');
+    const ls = shown.filter(L => L.bucket === b).sort((a, c) => b === 'BEN' ? (house(a) - house(c) || nm(a).localeCompare(nm(c), 'en', {sensitivity:'base'})) : c.total - a.total);
+    if (!ls.length) continue;
+    const bOpen = !collapsed.has(b);
+    h += `<button class="bucket-h tog" data-tog="${b}" aria-expanded="${bOpen}"><span class="chev">${bOpen ? "▾" : "▸"}</span><span class="bucket-n">${BUCKETS[b]}</span><span class="bucket-t">${money(ls.reduce((s, L) => s + L.fyTot, 0))}</span></button>`;
+    if (!bOpen) continue;
+    for (const e of ENT_ORDER){
+      const es = ls.filter(L => L.ent === e);
+      if (!es.length) continue;
+      const k = b + "|" + e, eOpen = !collapsed.has(k);
+      h += `<button class="ent-h tog" data-tog="${esc(k)}" aria-expanded="${eOpen}"><span class="chev">${eOpen ? "▾" : "▸"}</span><span class="ent-n">${ENT_LABEL[e]}</span><span class="ent-t">${money(es.reduce((s, L) => s + L.fyTot, 0))}</span></button>`;
+      if (!eOpen) continue;
+      for (const L of es) h += `<button class="row lvl3" data-lid="${L.lid}" aria-current="${L.lid === selLine}">
+      <div style="min-width:0"><div class="row-n">${esc(nice(L.line))}</div>
+      <div class="row-e">${valOf(L.lid) ? "Last Reviewed " + dLbl(valOf(L.lid)) : `<span style="color:var(--accent);font-weight:600">Not reviewed</span>`}${L.dirty ? ` · <b class="chgd">Changed</b>` : ""}</div></div>
+      <div class="row-t">${money(L.fyTot)}</div></button>`;
+    }
+  }
+  h += `<div class="toggle"><label><input type="checkbox" id="showOff" ${showOff ? "checked" : ""}> Show unused accounts${hidden ? ` (${hidden} hidden: nothing coded in the last 3 months and no forecast)` : ""}</label></div>`;
+  h += `<div class="hint" style="padding:0 22px">Totals are ${fyLbl(fyOf(D.m0))}: paid so far plus forecast (${mLbl(D.m0)} counts what is paid if it is more than the forecast).</div></div>`;
+  h += `<div class="detail" id="detail">${detailHtml(all.find(L => L.lid === selLine))}</div></div>`;
+  const keepTop = document.querySelector(".acctlist")?.scrollTop || 0;
+  $("pane").innerHTML = h;
+  const al = document.querySelector(".acctlist"); if (al) al.scrollTop = keepTop;
+}
+
+function nice(n){ // "Super Fund · Pension - Emanuel (54160)" -> "54160 · Pension - Emanuel" (KK 17-Dec: codes first)
+  let t = String(n).replace(/^(Petrelis Nominees|Demar P\/L|Super Fund|EA&M)\s*·\s*/, "");
+  const m = t.match(/\s*\(((?:EAM-)?[\d\/]+)\)\s*$/);
+  if (m) t = m[1] + " · " + t.slice(0, m.index);
+  return t; }
+function fmtIn(v){ if (v === "" || v == null || isNaN(v)) return ""; return Number(v).toLocaleString("en-AU", {maximumFractionDigits: 2}); }
+function numIn(t){ const neg = /^\s*-/.test(String(t)); const c = String(t).replace(/[^\d.]/g, ""); return c === "" ? (neg ? "-" : "") : (neg ? "-" : "") + c; }
+function valOf(lid){ const l = D.lineMap.get(lid); return l ? l.val : ""; }
+function dLbl(d){ if (!d) return ""; const [y,m,dd] = d.split("-"); return `${+dd} ${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m-1]} ${y}`; }
+/* Rationale: plain text with light formatting ("- " bullets, "  - " sub-bullets, **bold**, blank line = new paragraph),
+   so it also reads cleanly in Power BI. Shown formatted; click to edit. (KK 17-Dec) */
+function md(t){
+  const inl = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const lines = String(t || "").replace(/\r/g, "").split("\n");
+  let h = "", para = [], depth = 0;
+  const flushP = () => { if (para.length){ h += `<p>${para.map(inl).join("<br>")}</p>`; para = []; } };
+  const setDepth = (d) => { while (depth < d){ h += "<ul>"; depth++; } while (depth > d){ h += "</ul>"; depth--; } };
+  for (const raw of lines){
+    const m = raw.match(/^(\s*)[-•*]\s+(.*)$/);
+    if (m){ flushP(); const d = m[1].length >= 2 ? 2 : 1; setDepth(d); h += `<li>${inl(m[2])}</li>`; continue; }
+    if (!raw.trim()){ setDepth(0); flushP(); continue; }
+    setDepth(0); para.push(raw.trim());
+  }
+  setDepth(0); flushP();
+  return h;
+}
+const firstLine = (t) => { const l = String(t || "").split("\n").map(x => x.replace(/^\s*[-•*]\s+/, "").replace(/\*\*/g, "").trim()).find(Boolean) || ""; return l; };
+var openLog = new Set();       // history rows opened to show the full rationale
+function valBox(L){
+  const log = (D.vlog || []).filter(x => +x.lid === L.lid);
+  let h = `<div class="valsec"><div class="ratrow"><span class="lbl">Rationale</span></div>`;
+  const calc = L.lid === xferLid;
+  if (calc) h += `<div class="ratview">${md(L.basis)}</div>`; else
+  h += `<div class="rattools"><button class="tb" data-fmt="bullet" title="Bullet point">• Bullet</button><button class="tb" data-fmt="sub" title="Sub-bullet">◦ Sub-bullet</button><button class="tb" data-fmt="bold" title="Bold (Ctrl+B)"><b>B</b></button><span class="hint2">Click in the box and type. Tab makes a sub-bullet.</span></div>
+    <div class="ratview ratedit" id="basis" contenteditable="true" spellcheck="true" data-lid="${L.lid}" data-ph="No rationale yet. Click to add one.">${L.basis.trim() ? md(L.basis) : ""}</div>`;
+  h += `<div class="valbtns" style="display:flex;align-items:center;gap:12px;margin-top:10px">${calc ? "" : `<button class="btn btn-primary" id="valBtn" data-lid="${L.lid}">Mark reviewed</button>`}<span class="hint2" id="saveStat">${esc(lastSaved)}</span><span class="hint2">Changes save by themselves; every save is listed in Forecast history.</span></div>`;
+  return h + `</div>`;
+}
+var histOpen = new Set();      // line ids whose Forecast history is expanded (closed by default, KK 22-Dec)
+function histBox(L){
+  const log = (D.vlog || []).filter(x => +x.lid === L.lid);
+  let h = `<div class="valsec">`;
+  const rv = log.filter(x => /review|confirm/i.test(x.act)).length, open = histOpen.has(L.lid);
+  h += `<div class="lbl" style="margin-top:16px;cursor:pointer" data-hist="${L.lid}">Forecast history <span class="hint2">${log.length ? `${log.length} entr${log.length === 1 ? "y" : "ies"}${rv ? `, reviewed ${rv} time${rv === 1 ? "" : "s"}` : ""}, last ${esc(String(log[0].at).slice(0, 11))}` : "nothing recorded yet"} ${log.length ? (open ? "▾" : "▸") : ""}</span></div>`;
+  if (!log.length || !open) return h + `</div>`;
+  h += `<table class="vlog"><thead><tr><th>When</th><th>What</th><th class="r">FY total</th><th>Rationale at the time</th></tr></thead><tbody>${
+    log.map((x, i) => { const k = L.lid + "|" + i, open = openLog.has(k);
+      return `<tr class="vrow" data-vlog="${k}"><td>${esc(x.at)}</td><td>${esc(x.act)}</td><td class="r">${x.tot == null || x.tot === "" ? "–" : money(+x.tot)}</td><td class="rat">${esc(firstLine(x.rat)) || "–"}${x.rat ? `<span class="more">${open ? "▴" : "▾"}</span>` : ""}</td></tr>` +
+        (open && x.rat ? `<tr class="vfull"><td colspan="4"><div class="md">${md(x.rat)}</div></td></tr>` : ""); }).join("")}</tbody></table>`;
+  return h + `</div>`;
+}
+function ratChanged(ta){ ta.dispatchEvent(new Event("input", {bubbles:true})); }
+/* The rationale box edits the formatted text in place (KK 22-Dec: no jump between raw and formatted).
+   It is still stored as plain text with "- " bullets and **bold**, so Power BI reads it as before. */
+function htmlToMd(root){
+  const blocks = [];                       // {t:"p"|"li", d, text}
+  const inl = (n) => { let o = "";
+    for (const c of n.childNodes){
+      if (c.nodeType === 3) o += c.nodeValue.replace(/\u00a0/g, " ");
+      else if (c.nodeType === 1){ const tg = c.tagName;
+        if (tg === "BR") o += "\n";
+        else if (tg === "UL" || tg === "OL") {}
+        else if (tg === "B" || tg === "STRONG" || (c.style && +c.style.fontWeight >= 600)){ const x = inl(c); o += x.trim() ? "**" + x.trim() + "**" + (/\s$/.test(x) ? " " : "") : x; }
+        else o += inl(c); } }
+    return o; };
+  const walk = (n, d) => {
+    let buf = null;
+    const flush = () => { if (buf !== null){ for (const l of buf.split("\n")) blocks.push({t:"p", text:l}); buf = null; } };
+    for (const c of n.childNodes){
+      if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")){ flush(); for (const li of c.children){ if (li.tagName === "LI"){ blocks.push({t:"li", d:d + 1, text:inl(li).replace(/\n/g, " ")}); for (const sub of li.children) if (sub.tagName === "UL" || sub.tagName === "OL") walk({childNodes:[sub]}, d + 1); } else if (li.tagName === "UL" || li.tagName === "OL") walk({childNodes:[li]}, d + 1); } }
+      else if (c.nodeType === 1 && (c.tagName === "P" || c.tagName === "DIV")){ flush(); if (c.querySelector("ul,ol")) walk(c, d); else { const x = inl(c); for (const l of x.split("\n")) blocks.push({t:"p", text:l}); blocks.push({t:"gap"}); } }
+      else { const x = c.nodeType === 3 ? c.nodeValue : (c.tagName === "BR" ? "\n" : inl(c)); buf = (buf || "") + x; }
+    }
+    flush();
+  };
+  walk(root, 0);
+  let out = [], prev = null;
+  for (const b of blocks){
+    if (b.t === "gap"){ if (out.length && out[out.length - 1] !== "") out.push(""); prev = "gap"; continue; }
+    const text = b.text.replace(/[ \t]+/g, " ").trim();
+    if (b.t === "p"){ if (!text){ if (out.length && out[out.length - 1] !== "") out.push(""); prev = "gap"; continue; }
+      if (prev === "li") out.push("");
+      out.push(text); prev = "p"; }
+    else { if (!text) continue; if (prev !== "li") while (out.length && out[out.length - 1] === "") out.pop(); out.push((b.d >= 2 ? "  - " : "- ") + text); prev = "li"; }
+  }
+  while (out.length && out[out.length - 1] === "") out.pop();
+  return out.join("\n").replace(/\*\*\*\*/g, "");
+}
+function ratVal(el){ return htmlToMd(el).trim(); }
+function ratCanon(t){ const d = document.createElement("div"); d.innerHTML = md(t || ""); return htmlToMd(d).trim(); }
+function ratSync(el){ const lid = +el.dataset.lid; const L = linesView().find(x => x.lid === lid);
+  const v = ratVal(el), orig = L ? origBasis(L) : "";
+  (v === orig.trim() || v === ratCanon(orig)) ? basisEdit.delete(lid) : basisEdit.set(lid, v); }
+function ratChanged(el){ el.dispatchEvent(new Event("input", {bubbles:true})); }
+function inList(){ const sel = getSelection(); if (!sel.rangeCount) return 0; let n = sel.anchorNode, d = 0;
+  while (n && n.id !== "basis"){ if (n.nodeName === "UL" || n.nodeName === "OL") d++; n = n.parentNode; } return d; }
+function fmtRat(kind){
+  const el = $("basis"); if (!el) return;
+  if (document.activeElement !== el) el.focus();
+  if (kind === "bold") document.execCommand("bold");
+  else if (kind === "bullet"){ const d = inList(); if (d >= 2) document.execCommand("outdent"); else document.execCommand("insertUnorderedList"); }
+  else { if (!inList()) document.execCommand("insertUnorderedList"); if (inList() < 2) document.execCommand("indent"); }
+  ratChanged(el);
+}
+async function markValidated(lid, btn){
+  lid = +lid;
+  btn.disabled = true; btn.textContent = "Saving…";
+  const L = linesView().find(x => x.lid === lid);
+  const ta = $("basis"); const rat = ta ? ratVal(ta) : (L ? L.basis : "");
+  const fy0 = fyOf(D.m0);
+  let tot = 0;
+  for (let m = fy0; m < D.m0; m = addM(m, 1)) tot += paid(lid, m);
+  for (const r of (L ? L.fut : [])) if (fyOf(r.m) === fy0) tot += eff(r);
+  tot = Math.round(tot * 100) / 100;
+  const ids = (L ? L.fut : []).map(r => r.id);
+  try{
+    await api("review", {lid, rat, tot, ids});
+    for (const r of D.budget) if (ids.includes(r.id)) r.basis = rat;
+    basisEdit.delete(lid);
+    const l = D.lineMap.get(lid); if (l) l.val = D.today;
+    D.vlog = await api("vlog");
+    render();
+  }catch(e){ btn.disabled = false; btn.textContent = "Mark reviewed"; $("detail").insertAdjacentHTML("afterbegin", banner(explain(e, "write"))); }
+}
+function detailHtml(L){
+  if (!L) return `<div class="empty">Pick a spending line to change its months, or how it is worked out.</div>`;
+  const ks = ["known", "decided", "run_rate", "off"];
+  const lk = L.kind;
+  const fut = L.fut;
+  const fy0 = fyOf(D.m0), fyTot = L.fyTot;
+  const vals = fut.map(r => Math.round(eff(r) * 100) / 100);
+  const same = fut.length > 1 && vals.every(v => v === vals[0]);
+  const showTable = !same || editMonths.has(L.lid);
+  const check = fut.filter(r => r.dby === "rule" && !edits.get(r.id) && !confirmed.has(r.id));
+  let h = `<div class="d-top"><div class="d-name">${esc(nice(L.line))}</div><div class="d-tot">${money(fyTot)}<small>${fyLbl(fy0)}: paid so far + forecast</small></div></div>
+`;
+  const calc = L.lid === xferLid;   // EAM-17 (was EAM-05): worked out each night from pensions less other EA&M costs (KK 22-Dec)
+  if (calc) h += `<div class="hint">This line is calculated: minimum pensions less all other EA&M costs, booked in JUN, never below $0. It updates itself each night, so it can't be edited.</div>`;
+  {
+    h += `<table class="mt"><thead><tr><th>Month</th><th class="r">Forecast</th><th class="r">Actual</th><th class="r">Last year</th><th></th></tr></thead><tbody>`;
+    const past = L.rows.filter(r => r.m < D.m0);
+    const grp = new Map();   // fy -> {rows html, fc, act, ly}
+    const G = (m) => { const fy = fyOf(m); if (!grp.has(fy)) grp.set(fy, {h:"", fc:0, act:0, ly:0}); return grp.get(fy); };
+    for (const r of past){ const g = G(r.m);
+      const p = paid(L.lid, r.m), l = paid(L.lid, addM(r.m, -12)); g.act += p; g.ly += l;
+      g.h += `<tr class="pastrow"><td>${mLbl(r.m)}</td><td class="r">–</td><td class="r">${p ? money(p) : "$0"}</td><td class="r">${l ? money(l) : "–"}</td><td></td></tr>`; }
+    for (const r of fut){
+      const g = G(r.m);
+      const k = kindOf(r), v = eff(r), e = edits.get(r.id);
+      const auto = k === "run_rate" || k === "off";
+      const last = paid(L.lid, addM(r.m, -12));
+      const act = r.m === D.m0 ? paid(L.lid, r.m) : 0;
+      let tag = "";
+      if (e) tag = `<span class="tag w">Not saved</span>`;
+      else if (r.late === true || r.late === "t" || r.late === "true") tag = `<span class="tag w" title="Not paid yet, so carried into this month">Late, due ${esc(mLbl(r.due))}</span>`;
+      else if (r.early) tag = `<span class="tag">Paid ${esc(r.early.slice(8))}/${esc(r.early.slice(5,7))}</span>`;
+      g.fc += v; g.act += act; g.ly += last;
+      g.h += `<tr${r.m === D.m0 ? ' class="nowrow"' : ""}><td>${mLbl(r.m)}</td>
+        <td class="r">${calc ? `${money(v)}` : `<span class="dollar"><input type="text" class="money ${e ? "chg" : ""} ${auto && !e ? "auto" : ""}" inputmode="decimal" data-id="${r.id}" value="${fmtIn(v)}" title="${KIND[k]}"></span>`}</td>
+        <td class="r">${act ? money(act) : (r.m === D.m0 ? "$0 so far" : "")}</td>
+        <td class="r muted">${last ? money(last) : "–"}</td><td>${calc ? `<span class="tag">Calculated</span>` : tag}</td></tr>`;
+    }
+    for (const [fy, g] of grp){
+      const open = fyOpen.has(fy) ? fyOpen.get(fy) : fy === fyOf(D.m0);
+      h += `<tr class="fyrow" data-fytoggle="${fy}" style="cursor:pointer" title="${open ? "Collapse" : "Expand"}"><td>${open ? "▾" : "▸"} ${fyLbl(fy)}</td>` +
+        (open ? `<td colspan="4"></td>` : `<td class="r">${money(g.fc)}</td><td class="r">${g.act ? money(g.act) : ""}</td><td class="r">${g.ly ? money(g.ly) : "–"}</td><td></td>`) + `</tr>`;
+      if (open) h += g.h;
+    }
+  h += `</tbody></table>`;
+  }
+  h += valBox(L);
+  if (!calc) h += `<div class="setall" style="margin-top:14px"><label for="setAllAmt">Set every future month to</label><span class="dollar"><input type="text" class="money" id="setAllAmt" inputmode="decimal" placeholder="0"></span><button class="btn" id="setAll">Apply</button></div>`;
+  h += histBox(L);
+  return h;
+}
+
+/* ---------- income tab ---------- */
+function renderIn(){
+  const inv = new Map();
+  for (const r of D.inRows){
+    if (!entOk(r.ent) || r.af !== "Forecast") continue;
+    if (!inv.has(r.inv)) inv.set(r.inv, {inv:r.inv, name:r.name, ent:r.ent, dist:0, sale:0, saleM:null});
+    const o = inv.get(r.inv);
+    if (!isSale(r.type)) o.dist += r.amt; else { o.sale += r.amt; if (!o.saleM || r.m < o.saleM) o.saleM = r.m; }
+  }
+  const keyOf = {name:o=>String(o.name).toLowerCase(), ent:o=>String(ENT_LABEL[o.ent]||o.ent), dist:o=>o.dist, sale:o=>o.sale, saleM:o=>o.saleM||"9999", tot:o=>o.sale+o.dist};
+  const kf = keyOf[inSort.k] || keyOf.tot;
+  const list = [...inv.values()].sort((a, b) => { const x = kf(a), y = kf(b); return (x < y ? -1 : x > y ? 1 : 0) * inSort.dir; });
+  const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
+  let h = `<div class="sect"><h3>Property Sales Assumption</h3>
+    <p class="hint">Try a different income picture here. These change the chart only and are never saved. To change the official income forecast, the holding's own ledger is updated (ask Claude).</p>
+    <div class="ctl"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label>
+    <button class="btn" id="incReset">Clear what-ifs</button></div>
+    <table class="t"><thead><tr>${th("name","Holding")}${th("ent","Entity")}${th("dist","Distributions","r")}${th("sale","Sale money","r")}${th("saleM","Expected sale")}<th>Include sale</th><th>Delay sale</th></tr></thead><tbody>`;
+  for (const o of list){
+    const d = inc.delay.get(o.inv) || 0;
+    h += `<tr><td>${esc(o.name)}</td><td>${ENT_LABEL[o.ent] || esc(o.ent)}</td><td class="r num">${money(o.dist * (1 + inc.distPct / 100))}</td>
+      <td class="r num">${o.sale ? money(o.sale) : "–"}</td><td>${o.saleM ? mLbl(o.saleM) : "–"}</td>
+      <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.inv)}" ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
+      <td>${o.sale ? `<select data-delay="${esc(o.inv)}">${[0, 3, 6, 12].map(k => `<option value="${k}" ${k === d ? "selected" : ""}>${k ? k + " months" : "none"}</option>`).join("")}</select>` : ""}</td></tr>`;
+  }
+  h += `</tbody></table><p class="hint" style="margin-top:8px">To ${endLbl()}. Sale money is capital returned plus gain. A delay past ${mLbl(D.months[D.months.length - 1])} drops the sale off the chart.</p></div>`;
+  $("pane").innerHTML = h;
+}
+
+/* ---------- needs a decision ---------- */
+function ruleRows(){ return D.budget.filter(r => { const li = D.lineMap.get(r.lid); return r.dby === "rule" && r.m >= D.m0 && !edits.has(r.id) && !confirmed.has(r.id) && entOk(r.ent) && !(li && (li.retired === true || li.retired === "true" || li.retired === "t")); }); }
+function todoCount(){ return D ? D.unm.filter(u => entOk(u.ent)).length + new Set(ruleRows().map(r => r.lid)).size : 0; }
+function renderTodo(){
+  const unm = D.unm.filter(u => entOk(u.ent));
+  let h = `<div class="sect"><h3>Payments with no spending line (this financial year)</h3>`;
+  if (!unm.length) h += `<p class="hint">None. Every payment this year counts against a spending line.</p>`;
+  else { h += `<p class="hint">These were paid but do not count against any line yet. Ask Claude to add a match rule for each payee.</p>
+    <table class="t"><thead><tr><th>Date</th><th>Entity</th><th>Account</th><th>Payee</th><th class="r">Amount</th></tr></thead><tbody>
+    ${unm.map(u => `<tr><td>${esc(u.d)}</td><td>${ENT_LABEL[u.ent] || esc(u.ent)}</td><td>${esc(u.code)} ${esc(u.acct)}</td><td>${esc(u.payee)}</td><td class="r num">${money(u.amt)}</td></tr>`).join("")}</tbody></table>`; }
+  h += `</div>`;
+  const rr = ruleRows(), by = new Map();
+  for (const r of rr){ if (!by.has(r.lid)) by.set(r.lid, {lid:r.lid, line:r.line, ent:r.ent, n:0, t:0, a:r.m, b:r.m, ids:[]});
+    const o = by.get(r.lid); o.n++; o.t += eff(r); o.ids.push(r.id); if (r.m < o.a) o.a = r.m; if (r.m > o.b) o.b = r.m; }
+  h += `<div class="sect"><h3>Months carried forward automatically</h3>`;
+  if (!by.size) h += `<p class="hint">None waiting.</p>`;
+  else { h += `<p class="hint">When the forecast rolled forward, these months were copied from the year before. Confirm them as they are, or open the line and change them. Confirming is saved with Review &amp; save.</p>
+    <table class="t"><thead><tr><th>Line</th><th>Entity</th><th>Months</th><th class="r">Total</th><th></th></tr></thead><tbody>
+    ${[...by.values()].map(o => `<tr><td>${esc(o.line)}</td><td>${ENT_LABEL[o.ent]}</td><td>${mLbl(o.a)} to ${mLbl(o.b)}</td><td class="r num">${money(o.t)}</td>
+      <td><button class="btn" data-confirm="${o.ids.join(",")}">Confirm</button> <button class="btn" data-open="${o.lid}">Open</button></td></tr>`).join("")}</tbody></table>`; }
+  h += `</div>`;
+  const early = D.budget.filter(r => r.early && entOk(r.ent));
+  if (early.length) h += `<div class="sect"><h3>Known bills already paid early</h3><p class="hint">For information. The forecast has dropped these months because the bill was paid ahead.</p>
+    <table class="t"><thead><tr><th>Line</th><th>Was due</th><th>Paid on</th><th class="r">Planned</th></tr></thead><tbody>
+    ${early.map(r => `<tr><td>${esc(r.line)} · ${ENT_LABEL[r.ent]}</td><td>${mLbl(r.m)}</td><td>${esc(r.early)}</td><td class="r num">${money(r.plan)}</td></tr>`).join("")}</tbody></table></div>`;
+  $("pane").innerHTML = h;
+}
+
+/* ---------- forecast vs actual ---------- */
+function renderFva(){
+  const rows = D.fvaRows.filter(r => entOk(r.ent));
+  const snaps = [...new Set(D.fva.map(r => r.snap))].sort();
+  let h = `<div class="sect"><h3>How good was the forecast?</h3>`;
+  if (!rows.length){
+    h += `<p class="hint">A copy of the forecast is saved on the 1st of every month (first one ${snaps[0] ? esc(snaps[0]) : "pending"}). The first comparison appears once ${mLbl(D.m0)} is complete, early next month.</p></div>`;
+    $("pane").innerHTML = h; return;
+  }
+  const g = new Map();
+  for (const r of rows){ const k = r.snap + "|" + r.m; if (!g.has(k)) g.set(k, {snap:r.snap, m:r.m, fi:0, ai:0, fo:0, ao:0});
+    const o = g.get(k); if (r.dir === "in"){ o.fi += r.f || 0; o.ai += r.a || 0; } else { o.fo += r.f || 0; o.ao += r.a || 0; } }
+  h += `<p class="hint">Each row compares what a saved forecast said for a month with what actually happened.</p>
+    <table class="t"><thead><tr><th>Forecast saved</th><th>Month</th><th class="r">In: forecast</th><th class="r">In: actual</th><th class="r">Out: forecast</th><th class="r">Out: actual</th><th class="r">Net miss</th></tr></thead><tbody>
+    ${[...g.values()].sort((a, b) => (b.m + b.snap).localeCompare(a.m + a.snap)).map(o => {
+      const miss = (o.ai - o.ao) - (o.fi - o.fo);
+      return `<tr><td>${esc(o.snap)}</td><td>${mLbl(o.m)}</td><td class="r num">${money(o.fi)}</td><td class="r num">${money(o.ai)}</td><td class="r num">${money(o.fo)}</td><td class="r num">${money(o.ao)}</td><td class="r num" style="color:${miss < 0 ? "var(--bad-ink)" : "var(--good-ink)"}">${money(miss)}</td></tr>`; }).join("")}
+    </tbody></table></div>`;
+  $("pane").innerHTML = h;
+}
+
+/* ---------- save ---------- */
+function changeRows(){
+  const L = new Map(linesView().map(l => [l.lid, l]));
+  const ids = new Set([...edits.keys(), ...confirmed]);
+  for (const lid of basisEdit.keys()) for (const r of (L.get(lid) ? L.get(lid).fut : [])) ids.add(r.id);
+  return D.budget.filter(r => ids.has(r.id)).map(r => {
+    const e = edits.get(r.id), kind = e ? e.kind : r.kind;
+    const amt = e && (e.kind === "known" || e.kind === "decided") ? e.amt : r.plan;
+    const basis = basisEdit.has(r.lid) ? basisEdit.get(r.lid) : r.basis;
+    return {r, kind, amt: Math.round(amt * 100) / 100, basis, was: r.amt, now: eff(r)};
+  });
+}
+function buildSql(ch){   // P41: shows the saved rows (the SQL itself now lives in the database function numbat_save)
+  return ch.map(c => `budget ${c.r.id}: ${c.amt.toFixed(2)} ${c.kind}`).join("\n");
+}
+function openReview(){
+  const ch = changeRows();
+  if (ch.some(c => !(c.amt >= 0))){ $("barMsg").textContent = "An amount is blank or negative. Fix the red box first."; return; }
+  const net = ch.reduce((s, c) => s + c.now - c.was, 0);
+  $("dlgSum").textContent = `${ch.length} month${ch.length === 1 ? "" : "s"} across ${new Set(ch.map(c => c.r.lid)).size} line(s). Spending over the period changes by ${money(net)}.`;
+  $("dlgList").innerHTML = `<table class="t"><thead><tr><th>Line</th><th>Month</th><th>Method</th><th class="r">Was</th><th class="r">Now</th></tr></thead><tbody>
+    ${ch.slice(0, 60).map(c => `<tr><td>${esc(c.r.line)} · ${ENT_LABEL[c.r.ent]}</td><td>${mLbl(c.r.m)}</td><td>${KIND[c.kind]}</td><td class="r num">${money(c.was)}</td><td class="r num">${money(c.now)}</td></tr>`).join("")}
+    </tbody></table>${ch.length > 60 ? `<p class="hint">and ${ch.length - 60} more.</p>` : ""}`;
+  $("dlgSql").textContent = buildSql(ch); $("dlgMsg").innerHTML = "";
+  $("dlg").showModal();
+}
+async function save(){
+  if (busy) return; busy = true;
+  $("dlgGo").disabled = true; lastSaved = "Saving…"; { const st = $("saveStat"); if (st) st.textContent = lastSaved; }
+  try{
+    const ch = changeRows();
+    const sentE = new Map(ch.map(c => [c.r.id, edits.get(c.r.id)])), sentB = new Map(basisEdit);
+    const lids = [...new Set(ch.map(c => c.r.lid))];
+    const views = linesView();
+    const logs = lids.map(lid => { const L = views.find(x => x.lid === lid); if (!L) return null;
+      const fy0 = fyOf(D.m0); let t = 0;
+      for (let m = fy0; m < D.m0; m = addM(m, 1)) t += paid(lid, m);
+      for (const r of L.fut) if (fyOf(r.m) === fy0) t += (ch.find(c => c.r.id === r.id) || {amt: eff(r)}).amt;
+      return {lid, tot: Math.round(t * 100) / 100, rat: L.basis}; }).filter(Boolean);
+    await api("save", {changes: ch.map(c => ({id: c.r.id, amt: c.amt, kind: c.kind, basis: c.basis})), logs});
+    $("dlg").close();
+    for (const [id, e] of sentE) if (edits.get(id) === e) edits.delete(id);   // keep anything typed while saving
+    for (const [lid, v] of sentB) if (basisEdit.get(lid) === v) basisEdit.delete(lid);
+    confirmed.clear();
+    busy = false;
+    await load(true);
+    if (edits.size || basisEdit.size) autosave();
+    let chk = "";
+    try { const a = await api("check"); const bad = a.filter(x => +x.failing_count > 0);
+      chk = bad.length ? ` Check ${bad.map(x => x.assertion_id).join(", ")} is failing; ask Claude to look.` : " Data checks are green."; } catch {}
+    lastSaved = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"});
+    if (chk.includes("failing")) $("pane").insertAdjacentHTML("afterbegin", banner({k:"warn", h:"Saved, but a data check is failing", p:chk}));
+    render();
+  }catch(e){
+    $("dlgMsg").innerHTML = banner(explain(e, "write"));
+    $("pane").insertAdjacentHTML("afterbegin", banner(explain(e, "write")));
+  }finally{
+    busy = false; $("dlgGo").disabled = false; $("dlgGo").textContent = "Save to the budget"; render();
+  }
+}
+
+/* ---------- events ---------- */
+$("entSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ent = b.dataset.ent; selLine = null; render(); });
+$("pane").addEventListener("click", (e) => { const ft = e.target.closest("[data-fytoggle]"); if (ft){ const fy = ft.dataset.fytoggle; const cur = fyOpen.has(fy) ? fyOpen.get(fy) : fy === fyOf(D.m0); fyOpen.set(fy, !cur); render(); return; } const so = e.target.closest("[data-insort]"); if (so){ const k = so.dataset.insort; inSort = inSort.k === k ? {k, dir:-inSort.dir} : {k, dir:(k==="name"||k==="ent"||k==="saleM")?1:-1}; render(); return; } const g = e.target.closest("[data-tab-go]"); if (g){ tab = g.dataset.tabGo; render(); } });
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-tab]"); if (!b) return; tab = b.dataset.tab; render(); });
+$("flowChart").addEventListener("click", (e) => { const m = e.target.dataset && e.target.dataset.m; if (!m) return; selMonth = m; render(); });
+$("hzSeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; hz = +b.dataset.hz; render(); });
+$("fySeg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; fyStart = b.dataset.fy; render(); });
+$("register").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tg]"); if (t){ const k = t.dataset.tg; regOpen.has(k) ? regOpen.delete(k) : regOpen.add(k); render(); return; }
+  const h = e.target.closest("[data-m]"); if (h){ selMonth = h.dataset.m; render(); }
+});
+let rzT = null; window.addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(() => { if (D) renderCharts(series()); }, 120); });
+$("pane").addEventListener("click", (e) => {
+  const tg = e.target.closest(".tog");
+  if (tg){ const k = tg.dataset.tog; collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k); render(); return; }
+  const row = e.target.closest(".row");
+  if (row){ selLine = +row.dataset.lid; render(); return; }
+  const kb = e.target.closest("[data-kind]");
+  if (kb){ setKind(selLine, kb.dataset.kind); return; }
+  if (e.target.id === "setAll"){ const inp = $("setAllAmt"); const v = numIn(inp.value); if (v === "") return; for (const r of D.budget) if (r.lid === selLine && r.m >= D.m0) setAmount(r.id, v, inp); return; }
+  if (e.target.id === "togPast"){ showPast = !showPast; render(); return; }
+  if (e.target.dataset.editm){ editMonths.add(+e.target.dataset.editm); render(); return; }
+  if (e.target.closest("#basis")) return;
+  const fb = e.target.closest("[data-fmt]");
+  if (fb){ fmtRat(fb.dataset.fmt); return; }
+  const vr = e.target.closest("tr.vrow");
+  const hs = e.target.closest("[data-hist]"); if (hs){ const id = +hs.dataset.hist; histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id); render(); return; }
+  if (vr){ const k = vr.dataset.vlog; openLog.has(k) ? openLog.delete(k) : openLog.add(k); render(); return; }
+  if (e.target.id === "resetLine"){ for (const r of D.budget) if (r.lid === selLine){ edits.delete(r.id); confirmed.delete(r.id); } basisEdit.delete(selLine); render(); return; }
+  if (e.target.id === "incReset"){ inc.distPct = 0; inc.saleOff.clear(); inc.delay.clear(); render(); return; }
+  if (e.target.dataset.confirm){ for (const id of e.target.dataset.confirm.split(",")) confirmed.add(+id); render(); return; }
+  if (e.target.dataset.open){ selLine = +e.target.dataset.open; tab = "out"; render(); return; }
+});
+$("pane").addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id === "showOff"){ showOff = t.checked; later(); return; }
+  if (t.id === "distPct"){ inc.distPct = Math.max(-100, Math.min(100, +t.value || 0)); later(); return; }
+  if (t.dataset.saleoff){ t.checked ? inc.saleOff.delete(t.dataset.saleoff) : inc.saleOff.add(t.dataset.saleoff); later(); return; }
+  if (t.dataset.delay){ const k = +t.value; k ? inc.delay.set(t.dataset.delay, k) : inc.delay.delete(t.dataset.delay); later(); return; }
+  if (t.dataset.id){ setAmount(+t.dataset.id, numIn(t.value), t); return; }
+});
+$("pane").addEventListener("keydown", (e) => {
+  const t = e.target;
+  if (t.id !== "basis") return;
+  if (e.key === "Tab" && inList()){ e.preventDefault(); document.execCommand(e.shiftKey ? "outdent" : "indent"); ratChanged(t); }
+});
+$("pane").addEventListener("mousedown", (e) => { if (e.target.closest(".rattools .tb")) e.preventDefault(); });
+$("pane").addEventListener("paste", (e) => { if (e.target.closest && e.target.closest("#basis")){ e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); } });
+$("pane").addEventListener("input", (e) => {
+  const t = e.target;
+  const be = t.closest ? t.closest("#basis") : null;
+  if (be){ ratSync(be); autosave(); return; }
+  if (!t.classList || !t.classList.contains("money")) return;
+  const pos = t.selectionStart ?? t.value.length;
+  const keep = t.value.slice(0, pos).replace(/[^\d.]/g, "").length;
+  const neg = /^\s*-/.test(t.value);
+  let raw = t.value.replace(/[^\d.]/g, ""); const dot = raw.indexOf(".");
+  if (dot >= 0) raw = raw.slice(0, dot + 1) + raw.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  let [a, b] = raw.split("."); a = a.replace(/^0+(?=\d)/, "");
+  const out = (a ? Number(a).toLocaleString("en-AU") : (b !== undefined ? "0" : "")) + (b !== undefined ? "." + b : "");
+  t.value = (neg ? "-" : "") + out;
+  let n = 0, i = neg ? 1 : 0; while (i < out.length && n < keep){ if (/[\d.]/.test(out[i])) n++; i++; }
+  try { t.setSelectionRange(i, i); } catch {}
+});
+$("pane").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList && e.target.classList.contains("money")){ if (e.target.id === "setAllAmt") $("setAll").click(); else e.target.blur(); } });
+/* AUTOSAVE (KK 22-Dec card "Autosave, plus a Mark reviewed button"): changes save once you leave the box. */
+let autoT = null, lastSaved = "";
+function editing(){ const a = document.activeElement; return !!(a && a.closest && a.closest("#pane") && (a.id === "basis" || a.closest("#basis") || (a.classList && a.classList.contains("money") && a.id !== "setAllAmt"))); }
+function autosave(delay = 600){ clearTimeout(autoT); autoT = setTimeout(() => {
+  const n = edits.size + basisEdit.size; if (!n) return;
+  if (busy || editing()) { autosave(800); return; }
+  if (changeRows().some(c => !(c.amt >= 0) && c.r.bucket !== "TAX")) return;
+  save(); }, delay); }
+document.addEventListener("focusout", () => autosave(400));
+document.addEventListener("visibilitychange", () => { if (document.hidden){ if (edits.size + basisEdit.size && !busy) save(); }
+  else if (D && !busy && !edits.size && !basisEdit.size) load(); });
+let laterT = null;
+function later(){ clearTimeout(laterT); laterT = setTimeout(render, 0); }
+function setAmount(id, raw, input){
+  const r = D.budget.find(x => x.id === id); if (!r) return;
+  const v = raw === "" ? NaN : Number(raw);
+  if (!(v >= 0) && !(v < 0 && r.bucket === "TAX")){ input.classList.add("bad"); return; }  // only tax rows may be negative (a refund coming back)
+  const k = kindOf(r) === "known" ? "known" : "decided";
+  if (Math.abs(v - r.amt) < 0.005 && (r.kind === "known" || r.kind === "decided")) edits.delete(id);
+  else edits.set(id, {amt: v, kind: k});
+  later(); autosave();
+}
+function setKind(lid, kind){
+  for (const r of D.budget){
+    if (r.lid !== lid || r.m < D.m0) continue;
+    if (kind === r.kind){ edits.delete(r.id); continue; }
+    const base = edits.get(r.id) ? eff(r) : (r.kind === "off" ? r.plan : r.amt);
+    edits.set(r.id, {amt: kind === "known" || kind === "decided" ? Math.round(base * 100) / 100 : r.plan, kind});
+  }
+  render();
+}
+document.addEventListener("click", (e) => { if (e.target.id === "valBtn" && !e.target.disabled) markValidated(e.target.dataset.lid, e.target); });
+$("btnDiscard").addEventListener("click", () => { inc.distPct = 0; inc.saleOff.clear(); inc.delay.clear(); render(); $("barMsg").textContent = "Changes discarded."; });
+$("btnReload").addEventListener("click", () => { if (!edits.size && !confirmed.size && !basisEdit.size) load(); });
+$("btnReview").addEventListener("click", () => {
+  const ta = $("basis");
+  if (ta) ratSync(ta);
+  const n = edits.size + confirmed.size + basisEdit.size;
+  if (n) save(); else if (selLine != null) markValidated(selLine, $("btnReview"));
+});
+$("dlgCancel").addEventListener("click", () => $("dlg").close());
+$("dlgGo").addEventListener("click", save);
+
+/* Header band and the KPI strip stay fixed on scroll (KK 22-Dec "freeze the top bar"). */
+(() => { const band = document.querySelector(".band"), kpi = document.querySelector(".kpicard");
+  const set = () => { document.documentElement.style.setProperty("--bandh", band.offsetHeight + "px"); document.documentElement.style.setProperty("--kpih", kpi.offsetHeight + "px");
+    const tabs = document.querySelector(".work .tabs"), bar = document.querySelector(".bar");
+    if (tabs) document.documentElement.style.setProperty("--tabh", tabs.offsetHeight + "px");
+    document.documentElement.style.setProperty("--barh", (bar && !bar.hidden && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0) + "px"); };
+  set(); if (window.ResizeObserver){ const ro = new ResizeObserver(set); ro.observe(band); ro.observe(kpi); const t = document.querySelector(".work .tabs"), b = document.querySelector(".bar"); if (t) ro.observe(t); if (b) ro.observe(b); } })();
+/* ---------- Overview: the official Power BI cash flow page (P41, 22-Dec-2026) ----------
+   Embedded with Kostas's own Microsoft sign-in ("user owns data": no capacity cost, he sees what Power BI lets him see).
+   Refresh Power BI = reload the Petrelis Model from Supabase (Power BI REST refresh), wait for it, then redraw. */
+const PBI = {ws:"bd793ec4-3bcc-4753-9137-746d54c5fbd8", model:"c25e4210-771d-4c23-beab-664c54929d67",
+             report:"28a1bdaf-6ccd-46fb-b6ce-3956a08ecf8f", page:"pg_cashflow", api:"https://api.powerbi.com/v1.0/myorg"};
+let pbiReport = null, pbiBusy = false;
+const pbiSay = (t, bad) => { const el = $("pbiStat"); el.textContent = t; el.classList.toggle("bad", !!bad); };
+const ago = (iso) => { const d = new Date(iso); return d.toLocaleString("en-AU", {weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit"}); };
+async function pbiFetch(path, opt = {}, write = false){
+  const tok = await window.numbat.pbiToken(write);
+  const r = await fetch(PBI.api + path, {...opt, headers:{Authorization:"Bearer " + tok, "Content-Type":"application/json", ...(opt.headers || {})}});
+  if (!r.ok){ let m = ""; try { const j = await r.json(); m = (j.error && (j.error.message || j.error.code)) || ""; } catch {} throw {status:r.status, message:m}; }
+  return r.status === 202 || r.status === 204 ? null : r.json();
+}
+async function pbiLast(){
+  const j = await pbiFetch(`/groups/${PBI.ws}/datasets/${PBI.model}/refreshes?$top=1`);
+  return (j && j.value && j.value[0]) || null;
+}
+async function pbiShowLast(){
+  try { const r = await pbiLast(); if (!r) return pbiSay("");
+    if (r.status === "Unknown") pbiSay("Power BI is refreshing now…");
+    else if (r.status === "Failed") pbiSay("The last refresh failed (" + ago(r.startTime) + ").", true);
+    else pbiSay("Power BI data as at " + ago(r.endTime || r.startTime)); } catch {}
+}
+async function pbiShow(){
+  if (view !== "pbi" || pbiReport) return;
+  if (!window.powerbi){ pbiSay("Could not load the Power BI library. Refresh the page.", true); return; }
+  try{
+    const tok = await window.numbat.pbiToken(false);
+    const meta = await pbiFetch(`/groups/${PBI.ws}/reports/${PBI.report}`);
+    const pb = window["powerbi-client"];
+    pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
+      tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
+      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent}});
+    pbiReport.on("error", (e) => { const d = e && e.detail; if (d && /token/i.test(d.message || "")) pbiSay("Power BI sign-in ran out. Refresh the page.", true); });
+    pbiShowLast();
+  }catch(e){ pbiReport = null; pbiSay("Could not open the Power BI report" + (e && e.message ? ": " + e.message : ".") , true); }
+}
+$("btnPbiRefresh").addEventListener("click", async () => {
+  if (pbiBusy) return; pbiBusy = true; const btn = $("btnPbiRefresh"); btn.disabled = true;
+  try{
+    const last = await pbiLast().catch(() => null);
+    if (!(last && last.status === "Unknown")){
+      pbiSay("Starting the refresh…");
+      try { await pbiFetch(`/groups/${PBI.ws}/datasets/${PBI.model}/refreshes`, {method:"POST", body:JSON.stringify({notifyOption:"NoNotification"})}, true); }
+      catch (e){
+        if (e.status === 400 && /progress|running/i.test(e.message || "")) {}            // one is already running: just wait for it
+        else if (e.status === 429 || /limit|exceed/i.test(e.message || "")) throw {message:"Power BI's daily refresh limit is used up (8 a day on Pro). Try again tomorrow."};
+        else throw e;
+      }
+    }
+    const t0 = Date.now(); let wait = 5000;
+    for (;;){
+      await new Promise(r => setTimeout(r, wait)); wait = Math.min(wait * 1.5, 30000);
+      const r = await pbiLast();
+      if (r && r.status === "Completed" && new Date(r.endTime) > new Date(t0 - 60000)){ if (pbiReport) await pbiReport.refresh(); pbiSay("Refreshed. Power BI data as at " + ago(r.endTime)); break; }
+      if (r && r.status === "Failed") throw {message:"Power BI could not finish the refresh. Ask Claude to look."};
+      pbiSay("Power BI is refreshing… (" + Math.round((Date.now() - t0) / 1000) + "s)");
+      if (Date.now() - t0 > 15 * 60000) throw {message:"Still refreshing after 15 minutes. Check again later."};
+    }
+  }catch(e){ pbiSay((e && e.message) || "Refresh failed.", true); }
+  finally{ pbiBusy = false; btn.disabled = false; }
+});
+
+/* ---------- boot ---------- */
+(async () => {
+  try { await window.numbat.ready; }
+  catch (e){ $("pane").innerHTML = banner(explain(e, "read")); $("barMsg").textContent = "Not signed in."; return; }
+  load();
+  pbiShow();
+})();
+</script>
+</body>
+</html>
