@@ -1241,8 +1241,6 @@ function renderIn(){
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
     ${scenTabs()}
-    <div class="ctl"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label>
-</div>
     <table class="t"><thead><tr>${th("name","Holding")}${th("ent","Entity")}${th("dist","Distributions","r")}${th("sale","Sale money","r")}${th("saleM","Expected sale")}<th>Include sale</th><th>Delay sale</th></tr></thead><tbody>`;
   for (const o of list){
     const d = inc.delay.get(o.inv) || 0;
@@ -1252,7 +1250,8 @@ function renderIn(){
       <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.name)}" ${lock} ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
       <td>${o.sale ? `<select data-delay="${esc(o.name)}" ${lock || (inc.saleOff.has(o.inv) ? "disabled" : "")}>${[0, 3, 6, 12].map(k => `<option value="${k}" ${k === d ? "selected" : ""}>${k ? k + " months" : "none"}</option>`).join("")}</select>` : ""}</td></tr>`;
   }
-  h += `</tbody></table></div>`;
+  h += `</tbody></table>
+    <div class="ctl" style="margin-top:12px"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label></div></div>`;
   $("pane").innerHTML = h;
 }
 
