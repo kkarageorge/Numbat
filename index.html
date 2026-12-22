@@ -133,6 +133,9 @@ textarea{width:100%; font-size:13px; padding:8px 10px; border:1px solid var(--ru
 .btn-primary:hover{background:var(--accent-2); color:#fff}
 .btn:disabled{opacity:.45; cursor:not-allowed}
 html.embed #views{display:none}
+/* Inside Osprey the inputs screen keeps Refresh Power BI and its status, so a change reaches the Osprey report (KK 22-Dec-2026). */
+html.embed body:not(.view-pbi) #btnPbiRefresh{display:inline-flex!important}
+html.embed body:not(.view-pbi) #pbiStat{display:inline!important}
 .btn.danger{color:#B42318; border-color:#B42318}
 .ctl select:disabled,.t select:disabled,.t input:disabled{opacity:.5}
 .toggle{font-size:12px; color:var(--ink-2); padding:10px 22px; display:flex; gap:8px; align-items:center}
@@ -1482,10 +1485,15 @@ async function pbiLast(){
   const j = await pbiFetch(`/groups/${PBI.ws}/datasets/${PBI.model}/refreshes?$top=1`);
   return (j && j.value && j.value[0]) || null;
 }
+let pbiWatching = false;
 async function pbiShowLast(){
   try { const r = await pbiLast(); if (!r) return pbiSay("");
-    if (r.status === "Unknown") pbiSay("Power BI is refreshing now…");
-    else if (r.status === "Failed") pbiSay("The last refresh failed (" + ago(r.startTime) + ").", true);
+    if (pbiBusy) return;
+    // A refresh already running: keep checking, and say when it is done (KK 22-Dec-2026 wants a confirmation on the page).
+    if (r.status === "Unknown"){ pbiSay("Power BI is refreshing now…"); pbiWatching = true; setTimeout(pbiShowLast, 20000); return; }
+    if (pbiWatching && r.status === "Completed"){ pbiWatching = false; pbiSay("✓ Power BI refreshed at " + new Date(r.endTime).toLocaleTimeString("en-AU", {hour:"numeric", minute:"2-digit"}) + (EMBED ? ". Reopen the cash flow page to see it." : ".")); if (pbiReport) pbiReport.refresh(); return; }
+    pbiWatching = false;
+    if (r.status === "Failed") pbiSay("The last refresh failed (" + ago(r.startTime) + ").", true);
     else pbiSay("Power BI data as at " + ago(r.endTime || r.startTime)); } catch {}
 }
 // +28px: Power BI pads the page; without the extra height it showed a scrollbar strip down the right (KK 22-Dec-2026).
@@ -1537,7 +1545,7 @@ $("btnPbiRefresh").addEventListener("click", async () => {
     for (;;){
       await new Promise(r => setTimeout(r, wait)); wait = Math.min(wait * 1.5, 30000);
       const r = await pbiLast();
-      if (r && r.status === "Completed" && new Date(r.endTime) > new Date(t0 - 60000)){ if (pbiReport) await pbiReport.refresh(); pbiSay("Refreshed. Power BI data as at " + ago(r.endTime)); break; }
+      if (r && r.status === "Completed" && new Date(r.endTime) > new Date(t0 - 60000)){ if (pbiReport) await pbiReport.refresh(); pbiSay(EMBED ? "✓ Power BI refreshed at " + new Date(r.endTime).toLocaleTimeString("en-AU", {hour:"numeric", minute:"2-digit"}) + ". Reopen the cash flow page to see it." : "Refreshed. Power BI data as at " + ago(r.endTime)); break; }
       if (r && r.status === "Failed") throw {message:"Power BI could not finish the refresh. Ask Claude to look."};
       pbiSay("Power BI is refreshing… (" + Math.round((Date.now() - t0) / 1000) + "s)");
       if (Date.now() - t0 > 15 * 60000) throw {message:"Still refreshing after 15 minutes. Check again later."};
@@ -1552,6 +1560,7 @@ $("btnPbiRefresh").addEventListener("click", async () => {
   catch (e){ $("pane").innerHTML = banner(explain(e, "read")); $("barMsg").textContent = "Not signed in."; return; }
   load();
   pbiShow();
+  if (EMBED) pbiShowLast();
 })();
 </script>
 </body>
