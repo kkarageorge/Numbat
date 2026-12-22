@@ -325,7 +325,9 @@ body.view-over .v-inputs, body.view-inputs .v-over{display:none!important}
 /* P41 (22-Dec): Overview is the official Power BI cash flow page, embedded; "Numbat forecast" is the tool's own chart and register */
 body.view-pbi .v-over, body.view-pbi .v-inputs, body.view-pbi .kpicard{display:none!important}
 body:not(.view-pbi) .v-pbi{display:none!important}
-.pbicard{margin-top:14px}
+.pbicard{margin-top:14px; padding:8px} /* KK 22-Dec-2026: no title row; status and Refresh sit in the top bar */
+.band .pbistat{color:#D0D0D0}
+.band .pbistat.bad{color:#FF8A7A}
 .pbistat{font-size:13px; color:var(--muted)}
 .pbistat.bad{color:var(--bad-ink)}
 .pbiframe{height:600px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:#F5F5F5} /* #F5F5F5 = the report page colour, so the margin Power BI leaves matches. KK 22-Dec-2026: report blended into the page, so give it a visible outline */
@@ -389,11 +391,9 @@ table.mt tr.fyrow td{background:#F3DED4; color:#8B3A1F; font-weight:700; padding
   <img src="numbat-half.svg" alt="">
   <div class="band-t"><b>Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
   <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="over" role="tab">Numbat forecast</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
-  <div class="band-r"><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
+  <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
 </header>
 <section class="card v-pbi pbicard">
-  <div class="card-h"><h2>Cash flow forecast, from Power BI</h2>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="pbistat" id="pbiStat"></span><button class="btn btn-primary" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button></div></div>
   <div class="pbiframe" id="pbiFrame"></div>
 </section>
 <section class="card kpicard"><div class="card-h" style="margin:0"><div class="headline" id="headline"></div><div class="seg" id="entSeg2" role="group" aria-label="Entity"><button data-ent="">All</button><button data-ent="Petrelis Nominees">Family Trust</button><button data-ent="Demar P/L">Demar P/L</button><button data-ent="Super Fund">Super Fund</button><button data-ent="EA&amp;M" title="Manny and Marina's own Westpac account">EA&amp;M</button></div></div><div class="stats" id="stats"></div></section>
@@ -1420,7 +1420,7 @@ const PBI_RATIO = 720 / 1450;
 // KK 22-Dec-2026: no page scroll on the Overview: the panel also stops at the window bottom (FitToPage then shrinks the report to fit).
 function pbiFit(){ const f = $("pbiFrame"); if (!f || !f.clientWidth) return;
   const top = f.getBoundingClientRect().top + window.scrollY;
-  const room = window.innerHeight - top - 60;                       // 60 = the card padding, page margin and Sign out line below the panel
+  const room = window.innerHeight - top - 52;                       // 52 = the card padding, page margin and Sign out line below the panel
   f.style.height = Math.max(360, Math.min(Math.round(f.clientWidth * PBI_RATIO) + 28, room)) + "px"; }
 new ResizeObserver(pbiFit).observe($("pbiFrame"));
 window.addEventListener("resize", pbiFit);
