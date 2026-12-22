@@ -413,8 +413,13 @@ html.embed .band .btn{padding:4px 10px; font-size:13px}
 /* The month table heading sticks at the very top of the scrolling detail pane: it covers the pane padding above it
    (rows showed through there, KK 22-Dec-2026) and draws its own line, which a sticky cell in a collapsed table loses. */
 @media (min-width:961px){ .detail table.mt th{top:-16px; padding-top:22px; box-shadow:inset 0 -1.5px 0 var(--rule-2)} }
-.scenedit{display:inline-flex; align-items:center; gap:8px}
-.scenedit input{width:220px}
+.scentabs{display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--rule); margin:4px 0 10px}
+.scentab{background:none; border:0; border-bottom:3px solid transparent; padding:8px 14px; font:inherit; font-size:14px; color:var(--ink-2); cursor:pointer}
+.scentab[aria-pressed="true"]{border-bottom-color:var(--accent); color:var(--accent); font-weight:700}
+.scentab:disabled{cursor:default}
+.scentab.add{color:var(--accent)}
+.scenbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-height:34px; margin-bottom:10px}
+.scenbar input{width:240px}
 .scenmsg{font-size:13px; color:var(--muted); margin-left:4px}
 </style>
 </head>
@@ -527,22 +532,32 @@ const confirmed = new Set();  // budget_ids confirmed as-is (decided_by rule -> 
 const inc = {distPct:0, saleOff:new Set(), delay:new Map()};
 /* KK 22-Dec-2026: named property-sale scenarios, saved in Supabase (sale_scenario) and picked in Power BI's
    "Scenarios" slicer. "" = Base Case (no change). One choice per PROPERTY, never per entity. */
-const scen = {list:[], cur:localStorage.getItem("numbat.scen") || "", msg:"", delAsk:false, mode:""};
-/* Scenario toolbar (KK 22-Dec-2026 "this is messy"): a picker plus New / Rename / Delete; a name box appears only while naming. */
-function scenOk(){ const n = ($("scenNameIn")?.value || "").trim(), S = curScen(); if (!n) return;
-  if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x !== (scen.mode === "rename" ? S : null) && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); $("scenNameIn").value = n; return; }
-  if (scen.mode === "rename"){ scen.mode = ""; if (S && n !== S.name){ S.name = n; render(); saveScen(S); } else render(); return; }
-  scen.mode = "";
-  (async () => { try{ const id = await api("scenarioSave", {id:null, name:n, choices:[]}); scen.cur = id; localStorage.setItem("numbat.scen", id); scen.msg = ""; }
-    catch(err){ scen.msg = "Could not create it. " + (err.message || ""); } await loadScen(); render(); })(); }
-function scenBar(){ const S = curScen(), m = scen.mode;
-  if (m === "new" || (m === "rename" && S)) return `<span class="scenedit"><input type="text" id="scenNameIn" maxlength="60" placeholder="Scenario name" value="${m === "rename" ? esc(S.name) : ""}"><button class="btn btn-primary" id="scenOk">${m === "new" ? "Create" : "Save"}</button><button class="btn" id="scenCancel">Cancel</button></span>${scen.msg ? `<span class="scenmsg">${esc(scen.msg)}</span>` : ""}`;
-  if (m === "del" && S) return `<span class="scenedit">Delete ${esc(S.name)}? <button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button></span>`;
-  return `<span class="scenedit"><button class="btn" id="scenNew">+ New</button>${S ? `<button class="btn" id="scenRen">Rename</button><button class="btn danger" id="scenDel">Delete</button>` : ""}</span>${scen.msg ? `<span class="scenmsg">${esc(scen.msg)}</span>` : ""}`; }
+const scen = {list:[], cur:localStorage.getItem("numbat.scen") || "", msg:"", delAsk:false, edit:null};
+/* Scenarios (KK 22-Dec-2026): tabs, one per scenario after Base Case. A scenario is read-only until Edit; changes are held
+   until Save (Cancel drops them). + New starts from Base Case, Duplicate from the scenario shown. */
+function scenTabs(){ const E = scen.edit;
+  const tabB = (id, name) => `<button class="scentab" data-scen="${esc(id)}" aria-pressed="${!E && scen.cur === id}" ${E ? "disabled" : ""}>${esc(name)}</button>`;
+  let h = `<div class="scentabs">${tabB("", "Base Case")}${scen.list.map(x => tabB(x.id, x.name)).join("")}`;
+  if (E && !E.id) h += `<button class="scentab" aria-pressed="true" disabled>${esc(E.name || "New scenario")}</button>`;
+  if (!E) h += `<button class="scentab add" id="scenNew" title="Start a new scenario from Base Case">+ New scenario</button>`;
+  h += `</div><div class="scenbar">`;
+  const S = curScen();
+  if (E) h += `<label>Name <input type="text" id="scenNameIn" maxlength="60" placeholder="Scenario name" value="${esc(E.name)}"></label><button class="btn btn-primary" id="scenSave">Save</button><button class="btn" id="scenCancel">Cancel</button><span class="scenmsg">${esc(scen.msg)}</span>`;
+  else if (S && scen.delAsk) h += `<span>Delete <b>${esc(S.name)}</b>?</span><button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button>`;
+  else if (S) h += `<button class="btn btn-primary" id="scenEdit">Edit</button><button class="btn" id="scenDup">Duplicate</button><button class="btn danger" id="scenDel">Delete</button>${scen.msg ? `<span class="scenmsg">${esc(scen.msg)}</span>` : ""}`;
+  else if (scen.msg) h += `<span class="scenmsg">${esc(scen.msg)}</span>`;
+  return h + "</div>"; }
+async function scenSave(){ const E = scen.edit; if (!E) return; const n = ($("scenNameIn")?.value || "").trim(); E.name = n;
+  if (!n){ scen.msg = "Give it a name first."; render(); $("scenNameIn")?.focus(); return; }
+  if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x.id !== E.id && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); $("scenNameIn")?.focus(); return; }
+  try{ const id = await api("scenarioSave", {id:E.id, name:n, choices:E.choices}); scen.cur = E.id || id; localStorage.setItem("numbat.scen", scen.cur);
+    scen.edit = null; scen.msg = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"}) + ". Refresh Power BI to see it there."; }
+  catch(e){ scen.msg = "Could not save. " + (e.message || "Try again."); render(); return; }
+  await loadScen(); render(); }
 const curScen = () => scen.list.find(x => x.id === scen.cur) || null;
 function applyScen(){
   inc.saleOff.clear(); inc.delay.clear();
-  const S = curScen(); if (!S || !D) return;
+  const S = scen.edit || curScen(); if (!S || !D) return;
   const by = new Map(S.choices.map(c => [c.inv, c]));
   for (const r of D.inRows){ const c = by.get(r.name); if (!c) continue;
     if (c.out) inc.saleOff.add(r.inv); else if (c.delay) inc.delay.set(r.inv, c.delay); }
@@ -552,20 +567,11 @@ async function loadScen(){
   if (scen.cur && !curScen()){ scen.cur = ""; localStorage.removeItem("numbat.scen"); }
   applyScen();
 }
-let scenT = 0;
-function saveScen(S){
-  clearTimeout(scenT);
-  scenT = setTimeout(async () => {
-    try{ await api("scenarioSave", {id:S.id, name:S.name, choices:S.choices}); scen.msg = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"}); }
-    catch(e){ scen.msg = "Could not save that change. " + (e.message || "Try again."); await loadScen(); }
-    if (tab === "in") render();
-  }, 300);
-}
 function setChoice(name, delay, out){
-  const S = curScen(); if (!S) return;
+  const S = scen.edit; if (!S) return;
   S.choices = S.choices.filter(c => c.inv !== name);
   if (out || delay) S.choices.push({inv:name, delay:out ? 0 : delay, out:!!out});
-  applyScen(); render(); saveScen(S);
+  applyScen(); render();
 }
 
 const $ = (id) => document.getElementById(id);
@@ -1234,14 +1240,13 @@ function renderIn(){
   const list = [...inv.values()].sort((a, b) => { const x = kf(a), y = kf(b); return (x < y ? -1 : x > y ? 1 : 0) * inSort.dir; });
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
-    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Base Case</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
-    ${scenBar()}</div>
+    ${scenTabs()}
     <div class="ctl"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label>
 </div>
     <table class="t"><thead><tr>${th("name","Holding")}${th("ent","Entity")}${th("dist","Distributions","r")}${th("sale","Sale money","r")}${th("saleM","Expected sale")}<th>Include sale</th><th>Delay sale</th></tr></thead><tbody>`;
   for (const o of list){
     const d = inc.delay.get(o.inv) || 0;
-    const lock = !curScen() ? "disabled" : "";
+    const lock = !scen.edit ? "disabled" : "";
     h += `<tr><td>${esc(o.name)}</td><td>${esc([...o.ents].join(", "))}</td><td class="r num">${money(o.dist * (1 + inc.distPct / 100))}</td>
       <td class="r num">${o.sale ? money(o.sale) : "–"}</td><td>${o.saleM ? mLbl(o.saleM) : "–"}</td>
       <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.name)}" ${lock} ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
@@ -1390,13 +1395,15 @@ $("pane").addEventListener("click", (e) => {
   const hs = e.target.closest("[data-hist]"); if (hs){ const id = +hs.dataset.hist; histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id); render(); return; }
   if (vr){ const k = vr.dataset.vlog; openLog.has(k) ? openLog.delete(k) : openLog.add(k); render(); return; }
   if (e.target.id === "resetLine"){ for (const r of D.budget) if (r.lid === selLine){ edits.delete(r.id); confirmed.delete(r.id); } basisEdit.delete(selLine); render(); return; }
-  if (e.target.id === "scenNew"){ scen.mode = "new"; scen.msg = ""; render(); $("scenNameIn")?.focus(); return; }
-  if (e.target.id === "scenRen"){ scen.mode = "rename"; scen.msg = ""; render(); $("scenNameIn")?.select(); return; }
-  if (e.target.id === "scenCancel"){ scen.mode = ""; scen.msg = ""; render(); return; }
-  if (e.target.id === "scenOk"){ scenOk(); return; }
-  if (e.target.id === "scenDel"){ scen.mode = "del"; scen.msg = ""; render(); return; }
-  if (e.target.id === "scenDelNo"){ scen.mode = ""; render(); return; }
-  if (e.target.id === "scenDelYes"){ const S = curScen(); scen.mode = ""; if (!S) return;
+  { const tb = e.target.closest("[data-scen]"); if (tb && !scen.edit){ scen.cur = tb.dataset.scen; scen.delAsk = false; scen.msg = ""; scen.cur ? localStorage.setItem("numbat.scen", scen.cur) : localStorage.removeItem("numbat.scen"); applyScen(); render(); return; } }
+  if (e.target.id === "scenNew"){ scen.edit = {id:null, name:"", choices:[]}; scen.delAsk = false; scen.msg = ""; applyScen(); render(); $("scenNameIn")?.focus(); return; }
+  if (e.target.id === "scenEdit"){ const S = curScen(); if (!S) return; scen.edit = {id:S.id, name:S.name, choices:S.choices.map(c => ({...c}))}; scen.msg = ""; applyScen(); render(); return; }
+  if (e.target.id === "scenDup"){ const S = curScen(); if (!S) return; scen.edit = {id:null, name:S.name + " (copy)", choices:S.choices.map(c => ({...c}))}; scen.msg = ""; applyScen(); render(); $("scenNameIn")?.select(); return; }
+  if (e.target.id === "scenSave"){ scenSave(); return; }
+  if (e.target.id === "scenCancel"){ scen.edit = null; scen.msg = ""; applyScen(); render(); return; }
+  if (e.target.id === "scenDel"){ scen.delAsk = true; scen.msg = ""; render(); return; }
+  if (e.target.id === "scenDelNo"){ scen.delAsk = false; render(); return; }
+  if (e.target.id === "scenDelYes"){ const S = curScen(); scen.delAsk = false; if (!S) return;
     (async () => { try{ await api("scenarioDelete", {id:S.id}); scen.cur = ""; localStorage.removeItem("numbat.scen"); scen.msg = "Deleted " + S.name + "."; }
       catch(err){ scen.msg = "Could not delete it. " + (err.message || ""); } await loadScen(); render(); })(); return; }
   if (e.target.dataset.confirm){ for (const id of e.target.dataset.confirm.split(",")) confirmed.add(+id); render(); return; }
@@ -1406,10 +1413,6 @@ $("pane").addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "showOff"){ showOff = t.checked; later(); return; }
   if (t.id === "distPct"){ inc.distPct = Math.max(-100, Math.min(100, +t.value || 0)); later(); return; }
-  if (t.id === "scenSel"){ scen.cur = t.value; scen.mode = ""; scen.msg = ""; t.value ? localStorage.setItem("numbat.scen", t.value) : localStorage.removeItem("numbat.scen"); applyScen(); render(); return; }
-  if (t.id === "scenRename"){ const S = curScen(), n = t.value.trim(); if (!S || !n || n === S.name) return;
-    if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x !== S && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
-    S.name = n; render(); saveScen(S); return; }
   if (t.dataset.saleoff){ const S = curScen(); if (!S) return; const c = S.choices.find(x => x.inv === t.dataset.saleoff); setChoice(t.dataset.saleoff, c ? c.delay : 0, !t.checked); return; }
   if (t.dataset.delay){ setChoice(t.dataset.delay, +t.value, false); return; }
   if (t.dataset.id){ setAmount(+t.dataset.id, numIn(t.value), t); return; }
@@ -1582,8 +1585,9 @@ $("btnPbiRefresh").addEventListener("click", async () => {
   finally{ pbiBusy = false; btn.disabled = false; }
 });
 
+document.addEventListener("input", (e) => { if (e.target.id === "scenNameIn" && scen.edit) scen.edit.name = e.target.value; });
 document.addEventListener("keydown", (e) => { if (e.target.id !== "scenNameIn") return;
-  if (e.key === "Enter"){ e.preventDefault(); scenOk(); } else if (e.key === "Escape"){ scen.mode = ""; scen.msg = ""; render(); } });
+  if (e.key === "Enter"){ e.preventDefault(); scenSave(); } else if (e.key === "Escape"){ scen.edit = null; scen.msg = ""; applyScen(); render(); } });
 /* ---------- boot ---------- */
 (async () => {
   try { await window.numbat.ready; }
