@@ -128,6 +128,8 @@ textarea{width:100%; font-size:13px; padding:8px 10px; border:1px solid var(--ru
 .btn-primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
 .btn-primary:hover{background:var(--accent-2); color:#fff}
 .btn:disabled{opacity:.45; cursor:not-allowed}
+.btn.danger{color:#B42318; border-color:#B42318}
+.ctl select:disabled,.t select:disabled,.t input:disabled{opacity:.5}
 .toggle{font-size:12px; color:var(--ink-2); padding:10px 22px; display:flex; gap:8px; align-items:center}
 
 table.t{border-collapse:collapse; width:100%; font-size:12.5px}
@@ -491,6 +493,37 @@ const edits = new Map();      // budget_id -> {amt, kind}
 const basisEdit = new Map();  // line_id -> text
 const confirmed = new Set();  // budget_ids confirmed as-is (decided_by rule -> KK)
 const inc = {distPct:0, saleOff:new Set(), delay:new Map()};
+/* KK 22-Dec-2026: named property-sale scenarios, saved in Supabase (sale_scenario) and picked in Power BI's
+   "Property Sales Assumptions" slicer. "" = Petrelis Model (no change). One choice per PROPERTY, never per entity. */
+const scen = {list:[], cur:localStorage.getItem("numbat.scen") || "", msg:"", delAsk:false};
+const curScen = () => scen.list.find(x => x.id === scen.cur) || null;
+function applyScen(){
+  inc.saleOff.clear(); inc.delay.clear();
+  const S = curScen(); if (!S || !D) return;
+  const by = new Map(S.choices.map(c => [c.inv, c]));
+  for (const r of D.inRows){ const c = by.get(r.name); if (!c) continue;
+    if (c.out) inc.saleOff.add(r.inv); else if (c.delay) inc.delay.set(r.inv, c.delay); }
+}
+async function loadScen(){
+  try{ scen.list = (await api("scenarios")) || []; }catch(e){ scen.msg = "Could not load the scenarios. " + (e.message || ""); }
+  if (scen.cur && !curScen()){ scen.cur = ""; localStorage.removeItem("numbat.scen"); }
+  applyScen();
+}
+let scenT = 0;
+function saveScen(S){
+  clearTimeout(scenT);
+  scenT = setTimeout(async () => {
+    try{ await api("scenarioSave", {id:S.id, name:S.name, choices:S.choices}); scen.msg = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"}); }
+    catch(e){ scen.msg = "Could not save that change. " + (e.message || "Try again."); await loadScen(); }
+    if (tab === "in") render();
+  }, 300);
+}
+function setChoice(name, delay, out){
+  const S = curScen(); if (!S) return;
+  S.choices = S.choices.filter(c => c.inv !== name);
+  if (out || delay) S.choices.push({inv:name, delay:out ? 0 : delay, out:!!out});
+  applyScen(); render(); saveScen(S);
+}
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -541,6 +574,7 @@ async function load(keep = false){
          act, inRows: inRows.map(r => ({...r, amt:+r.amt})), bank, unm, fva, fvaRows};
     if (!keep){ edits.clear(); basisEdit.clear(); confirmed.clear(); }
     D.vlog = R.vlog || [];
+    await loadScen();
     render();
     $("barMsg").textContent = "No unsaved changes.";
     $("stamp").innerHTML = `<span class="dot"></span>Updated ${new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"})}`;
@@ -1145,25 +1179,31 @@ function renderIn(){
   const inv = new Map();
   for (const r of D.inRows){
     if (!entOk(r.ent) || r.af !== "Forecast") continue;
-    if (!inv.has(r.inv)) inv.set(r.inv, {inv:r.inv, name:r.name, ent:r.ent, dist:0, sale:0, saleM:null});
-    const o = inv.get(r.inv);
+    if (!inv.has(r.name)) inv.set(r.name, {inv:r.inv, name:r.name, ents:new Set(), dist:0, sale:0, saleM:null});
+    const o = inv.get(r.name); o.ents.add(ENT_LABEL[r.ent] || r.ent);
     if (!isSale(r.type)) o.dist += r.amt; else { o.sale += r.amt; if (!o.saleM || r.m < o.saleM) o.saleM = r.m; }
   }
-  const keyOf = {name:o=>String(o.name).toLowerCase(), ent:o=>String(ENT_LABEL[o.ent]||o.ent), dist:o=>o.dist, sale:o=>o.sale, saleM:o=>o.saleM||"9999", tot:o=>o.sale+o.dist};
+  const keyOf = {name:o=>String(o.name).toLowerCase(), ent:o=>[...o.ents].join(", "), dist:o=>o.dist, sale:o=>o.sale, saleM:o=>o.saleM||"9999", tot:o=>o.sale+o.dist};
   const kf = keyOf[inSort.k] || keyOf.tot;
   const list = [...inv.values()].sort((a, b) => { const x = kf(a), y = kf(b); return (x < y ? -1 : x > y ? 1 : 0) * inSort.dir; });
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
-    <p class="hint">Try a different income picture here. These change the chart only and are never saved. To change the official income forecast, the holding's own ledger is updated (ask Claude).</p>
+    <p class="hint">Save named scenarios of when properties sell. Each one appears in the Power BI cash flow page's "Property Sales Assumptions" slicer (after a Power BI refresh). Petrelis Model is the official forecast and can't be changed here; to change it, the holding's own ledger is updated (ask Claude).</p>
+    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Petrelis Model (no change)</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+    ${curScen() ? `<label>Name <input type="text" id="scenRename" maxlength="60" value="${esc(curScen().name)}"></label>
+      ${scen.delAsk ? `<button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button>` : `<button class="btn danger" id="scenDel">Delete scenario</button>`}` : ""}
+    <label>New scenario <input type="text" id="scenName" maxlength="60" placeholder="e.g. Sales 6 months late"></label><button class="btn" id="scenAdd">Create</button>
+    ${scen.msg ? `<span class="hint">${esc(scen.msg)}</span>` : ""}</div>
     <div class="ctl"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label>
-    <button class="btn" id="incReset">Clear what-ifs</button></div>
+    <span class="hint">Distributions change Numbat's own figures only and are not saved.</span></div>
     <table class="t"><thead><tr>${th("name","Holding")}${th("ent","Entity")}${th("dist","Distributions","r")}${th("sale","Sale money","r")}${th("saleM","Expected sale")}<th>Include sale</th><th>Delay sale</th></tr></thead><tbody>`;
   for (const o of list){
     const d = inc.delay.get(o.inv) || 0;
-    h += `<tr><td>${esc(o.name)}</td><td>${ENT_LABEL[o.ent] || esc(o.ent)}</td><td class="r num">${money(o.dist * (1 + inc.distPct / 100))}</td>
+    const lock = !curScen() ? "disabled" : "";
+    h += `<tr><td>${esc(o.name)}</td><td>${esc([...o.ents].join(", "))}</td><td class="r num">${money(o.dist * (1 + inc.distPct / 100))}</td>
       <td class="r num">${o.sale ? money(o.sale) : "–"}</td><td>${o.saleM ? mLbl(o.saleM) : "–"}</td>
-      <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.inv)}" ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
-      <td>${o.sale ? `<select data-delay="${esc(o.inv)}">${[0, 3, 6, 12].map(k => `<option value="${k}" ${k === d ? "selected" : ""}>${k ? k + " months" : "none"}</option>`).join("")}</select>` : ""}</td></tr>`;
+      <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.name)}" ${lock} ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
+      <td>${o.sale ? `<select data-delay="${esc(o.name)}" ${lock || (inc.saleOff.has(o.inv) ? "disabled" : "")}>${[0, 3, 6, 12].map(k => `<option value="${k}" ${k === d ? "selected" : ""}>${k ? k + " months" : "none"}</option>`).join("")}</select>` : ""}</td></tr>`;
   }
   h += `</tbody></table><p class="hint" style="margin-top:8px">To ${endLbl()}. Sale money is capital returned plus gain. A delay past ${mLbl(D.months[D.months.length - 1])} drops the sale off the chart.</p></div>`;
   $("pane").innerHTML = h;
@@ -1308,7 +1348,15 @@ $("pane").addEventListener("click", (e) => {
   const hs = e.target.closest("[data-hist]"); if (hs){ const id = +hs.dataset.hist; histOpen.has(id) ? histOpen.delete(id) : histOpen.add(id); render(); return; }
   if (vr){ const k = vr.dataset.vlog; openLog.has(k) ? openLog.delete(k) : openLog.add(k); render(); return; }
   if (e.target.id === "resetLine"){ for (const r of D.budget) if (r.lid === selLine){ edits.delete(r.id); confirmed.delete(r.id); } basisEdit.delete(selLine); render(); return; }
-  if (e.target.id === "incReset"){ inc.distPct = 0; inc.saleOff.clear(); inc.delay.clear(); render(); return; }
+  if (e.target.id === "scenAdd"){ const n = $("scenName").value.trim(); if (!n) return;
+    if (/^petrelis model$/i.test(n) || scen.list.some(x => x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
+    (async () => { try{ const id = await api("scenarioSave", {id:null, name:n, choices:[]}); scen.cur = id; localStorage.setItem("numbat.scen", id); scen.msg = "Created " + n + "."; }
+      catch(err){ scen.msg = "Could not create it. " + (err.message || ""); } await loadScen(); render(); })(); return; }
+  if (e.target.id === "scenDel"){ scen.delAsk = true; render(); return; }
+  if (e.target.id === "scenDelNo"){ scen.delAsk = false; render(); return; }
+  if (e.target.id === "scenDelYes"){ const S = curScen(); scen.delAsk = false; if (!S) return;
+    (async () => { try{ await api("scenarioDelete", {id:S.id}); scen.cur = ""; localStorage.removeItem("numbat.scen"); scen.msg = "Deleted " + S.name + "."; }
+      catch(err){ scen.msg = "Could not delete it. " + (err.message || ""); } await loadScen(); render(); })(); return; }
   if (e.target.dataset.confirm){ for (const id of e.target.dataset.confirm.split(",")) confirmed.add(+id); render(); return; }
   if (e.target.dataset.open){ selLine = +e.target.dataset.open; tab = "out"; render(); return; }
 });
@@ -1316,8 +1364,12 @@ $("pane").addEventListener("change", (e) => {
   const t = e.target;
   if (t.id === "showOff"){ showOff = t.checked; later(); return; }
   if (t.id === "distPct"){ inc.distPct = Math.max(-100, Math.min(100, +t.value || 0)); later(); return; }
-  if (t.dataset.saleoff){ t.checked ? inc.saleOff.delete(t.dataset.saleoff) : inc.saleOff.add(t.dataset.saleoff); later(); return; }
-  if (t.dataset.delay){ const k = +t.value; k ? inc.delay.set(t.dataset.delay, k) : inc.delay.delete(t.dataset.delay); later(); return; }
+  if (t.id === "scenSel"){ scen.cur = t.value; scen.delAsk = false; scen.msg = ""; t.value ? localStorage.setItem("numbat.scen", t.value) : localStorage.removeItem("numbat.scen"); applyScen(); render(); return; }
+  if (t.id === "scenRename"){ const S = curScen(), n = t.value.trim(); if (!S || !n || n === S.name) return;
+    if (/^petrelis model$/i.test(n) || scen.list.some(x => x !== S && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); return; }
+    S.name = n; render(); saveScen(S); return; }
+  if (t.dataset.saleoff){ const S = curScen(); if (!S) return; const c = S.choices.find(x => x.inv === t.dataset.saleoff); setChoice(t.dataset.saleoff, c ? c.delay : 0, !t.checked); return; }
+  if (t.dataset.delay){ setChoice(t.dataset.delay, +t.value, false); return; }
   if (t.dataset.id){ setAmount(+t.dataset.id, numIn(t.value), t); return; }
 });
 $("pane").addEventListener("keydown", (e) => {
@@ -1376,7 +1428,7 @@ function setKind(lid, kind){
   render();
 }
 document.addEventListener("click", (e) => { if (e.target.id === "valBtn" && !e.target.disabled) markValidated(e.target.dataset.lid, e.target); });
-$("btnDiscard").addEventListener("click", () => { inc.distPct = 0; inc.saleOff.clear(); inc.delay.clear(); render(); $("barMsg").textContent = "Changes discarded."; });
+$("btnDiscard").addEventListener("click", () => { inc.distPct = 0; applyScen(); render(); $("barMsg").textContent = "Changes discarded."; });
 $("btnReload").addEventListener("click", () => { if (!edits.size && !confirmed.size && !basisEdit.size) load(); });
 $("btnReview").addEventListener("click", () => {
   const ta = $("basis");
