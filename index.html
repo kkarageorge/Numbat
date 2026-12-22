@@ -1193,7 +1193,7 @@ function renderIn(){
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
     <p class="hint">Save named scenarios of when properties sell. Each one appears in the Power BI cash flow page's "Scenarios" slicer (after a Power BI refresh). Petrelis Model is the official forecast and can't be changed here; to change it, the holding's own ledger is updated (ask Claude).</p>
-    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Base Case (no change)</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+    <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Base Case</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     ${curScen() ? `<label>Name <input type="text" id="scenRename" maxlength="60" value="${esc(curScen().name)}"></label>
       ${scen.delAsk ? `<button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button>` : `<button class="btn danger" id="scenDel">Delete scenario</button>`}` : ""}
     <label>New scenario <input type="text" id="scenName" maxlength="60" placeholder="e.g. Sales 6 months late"></label><button class="btn" id="scenAdd">Create</button>
