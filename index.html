@@ -250,6 +250,8 @@ table.t th{font-size:13px; color:var(--ink-2)}
 .m input{font-size:13px}
 .btn{font-size:13px; border-radius:6px}
 .bar{max-width:1360px; margin:0 auto; left:0; right:0; border-radius:8px 8px 0 0}
+/* KK 22-Dec-2026: the Power BI page read small inside the 1360px cap, so the Overview uses the full window width */
+body.view-pbi .page, body.view-pbi .bar{max-width:none}
 body.has-changes .page{padding-bottom:80px}
 [hidden]{display:none!important}
 .work .tabs{position:sticky; top:calc(var(--bandh,68px) + var(--kpih,140px)); z-index:55; background:var(--card); border-radius:8px 8px 0 0}
@@ -1412,9 +1414,10 @@ async function pbiShowLast(){
     else if (r.status === "Failed") pbiSay("The last refresh failed (" + ago(r.startTime) + ").", true);
     else pbiSay("Power BI data as at " + ago(r.endTime || r.startTime)); } catch {}
 }
+// +28px: Power BI pads the page; without the extra height it showed a scrollbar strip down the right (KK 22-Dec-2026).
 // Panel height follows the report page shape (Cashflow Forecast page is 1450 x 720) so FitToWidth shows the whole page with no scroll.
 const PBI_RATIO = 720 / 1450;
-function pbiFit(){ const f = $("pbiFrame"); if (!f) return; f.style.height = Math.max(360, Math.round(f.clientWidth * PBI_RATIO) + 4) + "px"; }
+function pbiFit(){ const f = $("pbiFrame"); if (!f) return; f.style.height = Math.max(360, Math.round(f.clientWidth * PBI_RATIO) + 28) + "px"; }
 new ResizeObserver(pbiFit).observe($("pbiFrame"));
 async function pbiShow(){
   if (view !== "pbi" || pbiReport) return;
@@ -1426,8 +1429,8 @@ async function pbiShow(){
     pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
       tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
       settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent, // KK 22-Dec-2026: transparent so the panel's off-white (the report page colour #F5F5F5) fills edge to edge; Default left a white Power BI margin right and bottom
-        // KK 22-Dec-2026: fill the panel edge to edge. Fit the report to the panel width and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
-        layoutType:pb.models.LayoutType.Custom, customLayout:{displayOption:pb.models.DisplayOption.FitToWidth}}});
+        // KK 22-Dec-2026: fill the panel edge to edge. Fit the whole page (FitToWidth reserved a scrollbar strip on the right) and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
+        layoutType:pb.models.LayoutType.Custom, customLayout:{displayOption:pb.models.DisplayOption.FitToPage}}});
     pbiReport.on("error", (e) => { const d = e && e.detail; if (d && /token/i.test(d.message || "")) pbiSay("Power BI sign-in ran out. Refresh the page.", true); });
     pbiShowLast();
   }catch(e){ pbiReport = null; pbiSay("Could not open the Power BI report" + (e && e.message ? ": " + e.message : ".") , true); }
