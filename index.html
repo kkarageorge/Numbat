@@ -326,7 +326,7 @@ body:not(.view-pbi) .v-pbi{display:none!important}
 .pbicard{margin-top:14px}
 .pbistat{font-size:13px; color:var(--muted)}
 .pbistat.bad{color:var(--bad-ink)}
-.pbiframe{height:calc(100vh - var(--bandh,68px) - 120px); min-height:620px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:var(--card)} /* KK 22-Dec-2026: report blended into the page, so give it a visible outline */
+.pbiframe{height:600px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:var(--card)} /* KK 22-Dec-2026: report blended into the page, so give it a visible outline */
 .pbiframe iframe{border:0}
 body.view-inputs .kpicard{display:none!important}
 #segSlotIn{margin-left:auto; display:flex; align-items:center; padding:4px 0}
@@ -1412,6 +1412,10 @@ async function pbiShowLast(){
     else if (r.status === "Failed") pbiSay("The last refresh failed (" + ago(r.startTime) + ").", true);
     else pbiSay("Power BI data as at " + ago(r.endTime || r.startTime)); } catch {}
 }
+// Panel height follows the report page shape (Cashflow Forecast page is 1450 x 720) so FitToWidth shows the whole page with no scroll.
+const PBI_RATIO = 720 / 1450;
+function pbiFit(){ const f = $("pbiFrame"); if (!f) return; f.style.height = Math.max(360, Math.round(f.clientWidth * PBI_RATIO) + 4) + "px"; }
+new ResizeObserver(pbiFit).observe($("pbiFrame"));
 async function pbiShow(){
   if (view !== "pbi" || pbiReport) return;
   if (!window.powerbi){ pbiSay("Could not load the Power BI library. Refresh the page.", true); return; }
@@ -1421,7 +1425,9 @@ async function pbiShow(){
     const pb = window["powerbi-client"];
     pbiReport = powerbi.embed($("pbiFrame"), {type:"report", id:PBI.report, embedUrl:meta.embedUrl, accessToken:tok,
       tokenType:pb.models.TokenType.Aad, pageName:PBI.page,
-      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent}});
+      settings:{panes:{filters:{visible:false}, pageNavigation:{visible:false}}, background:pb.models.BackgroundType.Transparent,
+        // KK 22-Dec-2026: fill the panel edge to edge. Fit the report to the panel width and size the panel to the page shape (pbiFit), so no grey bars and no wasted space.
+        layoutType:pb.models.LayoutType.Custom, customLayout:{displayOption:pb.models.DisplayOption.FitToWidth}}});
     pbiReport.on("error", (e) => { const d = e && e.detail; if (d && /token/i.test(d.message || "")) pbiSay("Power BI sign-in ran out. Refresh the page.", true); });
     pbiShowLast();
   }catch(e){ pbiReport = null; pbiSay("Could not open the Power BI report" + (e && e.message ? ": " + e.message : ".") , true); }
