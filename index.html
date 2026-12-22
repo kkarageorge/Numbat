@@ -1020,7 +1020,7 @@ function renderOut(){
     }
   }
   h += `<div class="toggle"><label><input type="checkbox" id="showOff" ${showOff ? "checked" : ""}> Show unused accounts${hidden ? ` (${hidden} hidden: nothing coded in the last 3 months and no forecast)` : ""}</label></div>`;
-  h += `<div class="hint" style="padding:0 22px">Totals are ${fyLbl(fyOf(D.m0))}: paid so far plus forecast (${mLbl(D.m0)} counts what is paid if it is more than the forecast).</div></div>`;
+  h += `</div>`;
   h += `<div class="detail" id="detail">${detailHtml(all.find(L => L.lid === selLine))}</div></div>`;
   const keepTop = document.querySelector(".acctlist")?.scrollTop || 0;
   const dOld = document.querySelector(".detail"), keepD = dOld && dOld.dataset.lid === String(selLine) ? dOld.scrollTop : 0;
@@ -1063,7 +1063,7 @@ function valBox(L){
   let h = `<div class="valsec"><div class="ratrow"><span class="lbl">Rationale</span></div>`;
   const calc = L.lid === xferLid;
   if (calc) h += `<div class="ratview">${md(L.basis)}</div>`; else
-  h += `<div class="rattools"><button class="tb" data-fmt="bullet" title="Bullet point">• Bullet</button><button class="tb" data-fmt="sub" title="Sub-bullet">◦ Sub-bullet</button><button class="tb" data-fmt="bold" title="Bold (Ctrl+B)"><b>B</b></button><span class="hint2">Click in the box and type. Tab makes a sub-bullet.</span></div>
+  h += `<div class="rattools"><button class="tb" data-fmt="bullet" title="Bullet point">• Bullet</button><button class="tb" data-fmt="sub" title="Sub-bullet">◦ Sub-bullet</button><button class="tb" data-fmt="bold" title="Bold (Ctrl+B)"><b>B</b></button></div>
     <div class="ratview ratedit" id="basis" contenteditable="true" spellcheck="true" data-lid="${L.lid}" data-ph="No rationale yet. Click to add one.">${L.basis.trim() ? md(L.basis) : ""}</div>`;
   h += `<div class="valbtns" style="display:flex;align-items:center;gap:12px;margin-top:10px">${calc ? "" : `<button class="btn btn-primary" id="valBtn" data-lid="${L.lid}">Mark reviewed</button>`}<span class="hint2" id="saveStat">${esc(lastSaved)}</span><span class="hint2">Changes save by themselves; every save is listed in Forecast history.</span></div>`;
   return h + `</div>`;
@@ -1167,7 +1167,7 @@ function detailHtml(L){
   let h = `<div class="d-top"><div class="d-name">${esc(nice(L.line))}</div><div class="d-tot">${money(fyTot)}<small>${fyLbl(fy0)}: paid so far + forecast</small></div></div>
 `;
   const calc = L.lid === xferLid;   // EAM-17 (was EAM-05): worked out each night from pensions less other EA&M costs (KK 22-Dec)
-  if (calc) h += `<div class="hint">This line is calculated: minimum pensions less all other EA&M costs, booked in JUN, never below $0. It updates itself each night, so it can't be edited.</div>`;
+  if (calc) h += `<div class="hint">Calculated each night: minimum pensions less other EA&amp;M costs. Can't be edited.</div>`;
   {
     h += `<table class="mt"><thead><tr><th>Month</th><th class="r">Forecast</th><th class="r">Actual</th><th class="r">Last year</th><th></th></tr></thead><tbody>`;
     const past = L.rows.filter(r => r.m < D.m0);
@@ -1220,14 +1220,13 @@ function renderIn(){
   const list = [...inv.values()].sort((a, b) => { const x = kf(a), y = kf(b); return (x < y ? -1 : x > y ? 1 : 0) * inSort.dir; });
   const th = (k, lbl, cls) => `<th class="${cls||""}" data-insort="${k}" style="cursor:pointer;user-select:none" title="Sort">${lbl}${inSort.k===k ? (inSort.dir>0?" ▲":" ▼") : ""}</th>`;
   let h = `<div class="sect"><h3>Property Sales Assumption</h3>
-    <p class="hint">Save named scenarios of when properties sell. Each one appears in the Power BI cash flow page's "Scenarios" slicer (after a Power BI refresh). Petrelis Model is the official forecast and can't be changed here; to change it, the holding's own ledger is updated (ask Claude).</p>
     <div class="ctl"><label>Scenario <select id="scenSel"><option value="">Base Case</option>${scen.list.map(x => `<option value="${esc(x.id)}" ${x.id === scen.cur ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
     ${curScen() ? `<label>Name <input type="text" id="scenRename" maxlength="60" value="${esc(curScen().name)}"></label>
       ${scen.delAsk ? `<button class="btn danger" id="scenDelYes">Yes, delete</button><button class="btn" id="scenDelNo">Keep it</button>` : `<button class="btn danger" id="scenDel">Delete scenario</button>`}` : ""}
     <label>New scenario <input type="text" id="scenName" maxlength="60" placeholder="e.g. Sales 6 months late"></label><button class="btn" id="scenAdd">Create</button>
     ${scen.msg ? `<span class="hint">${esc(scen.msg)}</span>` : ""}</div>
     <div class="ctl"><label>All distributions up or down by <input type="number" id="distPct" step="5" min="-100" max="100" value="${inc.distPct}"> %</label>
-    <span class="hint">Distributions change Numbat's own figures only and are not saved.</span></div>
+</div>
     <table class="t"><thead><tr>${th("name","Holding")}${th("ent","Entity")}${th("dist","Distributions","r")}${th("sale","Sale money","r")}${th("saleM","Expected sale")}<th>Include sale</th><th>Delay sale</th></tr></thead><tbody>`;
   for (const o of list){
     const d = inc.delay.get(o.inv) || 0;
@@ -1237,7 +1236,7 @@ function renderIn(){
       <td>${o.sale ? `<input type="checkbox" data-saleoff="${esc(o.name)}" ${lock} ${inc.saleOff.has(o.inv) ? "" : "checked"}>` : ""}</td>
       <td>${o.sale ? `<select data-delay="${esc(o.name)}" ${lock || (inc.saleOff.has(o.inv) ? "disabled" : "")}>${[0, 3, 6, 12].map(k => `<option value="${k}" ${k === d ? "selected" : ""}>${k ? k + " months" : "none"}</option>`).join("")}</select>` : ""}</td></tr>`;
   }
-  h += `</tbody></table><p class="hint" style="margin-top:8px">To ${endLbl()}. Sale money is capital returned plus gain. A delay past ${mLbl(D.months[D.months.length - 1])} drops the sale off the chart.</p></div>`;
+  h += `</tbody></table></div>`;
   $("pane").innerHTML = h;
 }
 
