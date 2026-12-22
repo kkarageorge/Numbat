@@ -32,7 +32,12 @@ function gate(text){
 @media (prefers-color-scheme:dark){#nb-gate{background:#121212;color:#EDEBE9}#nb-gate .box{background:#1E1E1E}#nb-gate p{color:#D2D0CE}#nb-gate button{background:#E9A07F;border-color:#E9A07F;color:#1A1A1A}}</style>
 <div class="box"><img src="icons/icon-192.png" alt=""><h1>Numbat Cash Flow</h1><p></p><button type="button">Sign in with Microsoft</button></div>`;
   g.querySelector("p").textContent = text || "Sign in with your Petrelis account to carry on.";
-  g.querySelector("button").onclick = () => msalApp.loginRedirect({scopes: ID_SCOPES.concat(PBI_READ), redirectStartPage: location.href});
+  // KK 22-Dec-2026: Numbat also opens inside the Osprey app (Power BI shows it in a frame). Microsoft sign-in
+  // cannot run inside a frame, so there it opens in a pop-up window instead, then the page reloads signed in.
+  const framed = window.top !== window.self;
+  g.querySelector("button").onclick = () => framed
+    ? msalApp.loginPopup({scopes: ID_SCOPES.concat(PBI_READ)}).then(() => location.reload(), e => { g.querySelector("p").textContent = "Sign-in did not finish. Allow pop-ups for this page, then try again."; })
+    : msalApp.loginRedirect({scopes: ID_SCOPES.concat(PBI_READ), redirectStartPage: location.href});
   document.body.appendChild(g);
 }
 function signOutButton(){
