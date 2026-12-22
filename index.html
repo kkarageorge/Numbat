@@ -325,6 +325,7 @@ body.view-over .v-inputs, body.view-inputs .v-over{display:none!important}
 /* P41 (22-Dec): Overview is the official Power BI cash flow page, embedded; "Numbat forecast" is the tool's own chart and register */
 body.view-pbi .v-over, body.view-pbi .v-inputs, body.view-pbi .kpicard{display:none!important}
 body:not(.view-pbi) .v-pbi{display:none!important}
+#subline:empty{display:none}
 .pbicard{margin-top:14px; padding:0; background:none; box-shadow:none} /* KK 22-Dec-2026: no title row (status and Refresh in the top bar) and no white card round the report: one outline only, the report's own */
 .band .pbistat{color:#D0D0D0}
 .band .pbistat.bad{color:#FF8A7A}
@@ -758,7 +759,7 @@ function renderStats(S){
   h.className = "headline" + (lowV < 0 ? " low" : "");
   h.textContent = lowV < 0 ? `${who}: cash runs short in ${mLbl(low)} on this plan`
     : `${who}: cash stays above ${short(Math.floor(lowV / 1e5) * 1e5)} to ${endLbl()}`;
-  $("subline").textContent = `Bank balances to ${dLong(bd)} · working figures, Power BI is the official one`;
+  $("subline").textContent = "";   // KK 22-Dec-2026: no subline under the title once loaded
   const fyE = S.bal[fyEnd];
   const tile = (l, v, n) => `<div><span class="stat-l">${l}</span><span class="stat-v ${typeof v === "number" && v < 0 ? "low" : ""}">${typeof v === "number" ? big(v) : v}</span>${n ? `<span class="stat-n">${n}</span>` : ""}</div>`;
   $("stats").innerHTML =
