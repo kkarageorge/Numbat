@@ -133,7 +133,6 @@ textarea{width:100%; font-size:13px; padding:8px 10px; border:1px solid var(--ru
 .btn-primary:hover{background:var(--accent-2); color:#fff}
 .btn:disabled{opacity:.45; cursor:not-allowed}
 html.embed #views{display:none}
-html.embed .band > img{display:none}
 /* Inside Osprey the inputs screen keeps Refresh Power BI and its status, so a change reaches the Osprey report (KK 22-Dec-2026). */
 html.embed body:not(.view-pbi) #btnPbiRefresh{display:inline-flex!important}
 html.embed body:not(.view-pbi) #pbiStat{display:inline!important}
@@ -403,6 +402,14 @@ html.embed table.mt tr.fyrow td{background:#E3EAF2; color:#1B3A5C; border-top-co
 html.embed .valbox input{accent-color:#1B3A5C}
 html.embed .ratview.ratedit:focus{box-shadow:0 0 0 2px rgba(27,58,92,.15)}
 html.embed .band .btn-primary{background:#2B5A87; border-color:#2B5A87}
+/* Inside Osprey the header matches the Power BI report pages (KK 22-Dec-2026): #3C3B3B bar, rounded top corners,
+   the portal logo, Segoe UI Semibold 14pt title, status on the right. */
+html.embed .band{background:#3C3B3B; border-radius:10px 10px 0 0; padding:6px 12px; min-height:38px; gap:10px; font-family:"Segoe UI", Arial, sans-serif}
+html.embed .band > img{width:34px; height:34px; border-radius:6px}
+html.embed .band-t b{font-family:"Segoe UI Semibold","Segoe UI",Arial,sans-serif; font-size:19px; font-weight:600; letter-spacing:0}
+html.embed #subline{display:none}
+html.embed .band-r{font-size:12px}
+html.embed .band .btn{padding:4px 10px; font-size:13px}
 </style>
 </head>
 <body>
@@ -506,7 +513,7 @@ const regOpen = new Set();
 // KK 22-Dec-2026: the Numbat forecast tab is gone (Power BI on the Overview is the forecast); old #numbat links open the Overview.
 // KK 22-Dec-2026: ?embed (the Osprey app menu) shows the inputs only; the cash flow itself is the Osprey report.
 const EMBED = new URLSearchParams(location.search).has("embed");
-if (EMBED){ document.documentElement.classList.add("embed"); document.title = "Cash Flow Assumptions"; document.getElementById("appName").textContent = "Cash Flow Assumptions"; }  // inside Osprey: no Numbat branding (KK 22-Dec-2026)
+if (EMBED){ document.documentElement.classList.add("embed"); document.title = "Cash Flow Assumptions"; document.getElementById("appName").textContent = "Cash Flow Assumptions"; document.querySelector(".band > img").src = "icons/portal-logo.png"; }  // inside Osprey: no Numbat branding (KK 22-Dec-2026)
 let view = EMBED || location.hash === "#inputs" ? "inputs" : "pbi";
 const edits = new Map();      // budget_id -> {amt, kind}
 const basisEdit = new Map();  // line_id -> text
