@@ -326,7 +326,7 @@ body:not(.view-pbi) .v-pbi{display:none!important}
 .pbicard{margin-top:14px}
 .pbistat{font-size:13px; color:var(--muted)}
 .pbistat.bad{color:var(--bad-ink)}
-.pbiframe{height:calc(100vh - var(--bandh,68px) - 120px); min-height:620px; border-radius:6px; overflow:hidden; background:var(--card)}
+.pbiframe{height:calc(100vh - var(--bandh,68px) - 120px); min-height:620px; border:1px solid var(--line); border-radius:8px; box-shadow:0 1px 2px rgba(0,0,0,.14), 0 0 2px rgba(0,0,0,.12); overflow:hidden; background:var(--card)} /* KK 22-Dec-2026: report blended into the page, so give it a visible outline */
 .pbiframe iframe{border:0}
 body.view-inputs .kpicard{display:none!important}
 #segSlotIn{margin-left:auto; display:flex; align-items:center; padding:4px 0}
