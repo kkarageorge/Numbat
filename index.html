@@ -325,7 +325,7 @@ body.view-over .v-inputs, body.view-inputs .v-over{display:none!important}
 /* P41 (22-Dec): Overview is the official Power BI cash flow page, embedded; "Numbat forecast" is the tool's own chart and register */
 body.view-pbi .v-over, body.view-pbi .v-inputs, body.view-pbi .kpicard{display:none!important}
 body:not(.view-pbi) .v-pbi{display:none!important}
-.pbicard{margin-top:14px; padding:8px} /* KK 22-Dec-2026: no title row; status and Refresh sit in the top bar */
+.pbicard{margin-top:14px; padding:0; background:none; box-shadow:none} /* KK 22-Dec-2026: no title row (status and Refresh in the top bar) and no white card round the report: one outline only, the report's own */
 .band .pbistat{color:#D0D0D0}
 .band .pbistat.bad{color:#FF8A7A}
 .pbistat{font-size:13px; color:var(--muted)}
@@ -1420,7 +1420,7 @@ const PBI_RATIO = 720 / 1450;
 // KK 22-Dec-2026: no page scroll on the Overview: the panel also stops at the window bottom (FitToPage then shrinks the report to fit).
 function pbiFit(){ const f = $("pbiFrame"); if (!f || !f.clientWidth) return;
   const top = f.getBoundingClientRect().top + window.scrollY;
-  const room = window.innerHeight - top - 52;                       // 52 = the card padding, page margin and Sign out line below the panel
+  const room = window.innerHeight - top - 44;                       // 44 = the page margin and Sign out line below the panel
   f.style.height = Math.max(360, Math.min(Math.round(f.clientWidth * PBI_RATIO) + 28, room)) + "px"; }
 new ResizeObserver(pbiFit).observe($("pbiFrame"));
 window.addEventListener("resize", pbiFit);
