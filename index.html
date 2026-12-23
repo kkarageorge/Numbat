@@ -587,7 +587,8 @@ const diffM = (a, b) => (+b.slice(0,4) - +a.slice(0,4)) * 12 + (+b.slice(5,7) - 
 const mLbl = (iso) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-AU",{month:"short", timeZone:"UTC"}) + "-" + iso.slice(2,4);
 const endLbl = () => mLbl(D.months[D.months.length - 1]);
 const entOk = (e) => ent ? e === ent : true;   // KK 17-Dec: All includes EA&M
-const isSale = (t) => t !== "Distribution" && t !== "Pension" && t !== "Bank";
+const isSale = (t) => t !== "Distribution" && t !== "Pension" && t !== "Bank" && t !== "Transfer";
+const xfHide = (r) => r.type === "Transfer" && r.pair && !ent;   // a transfer with both sides here is no change in All
 
 /* P41 (22-Dec-2026): the website asks the "numbat" back-end function, signed in with Microsoft, instead of sending SQL
    through the Claude connector. The SQL now lives in the database functions numbat_load / numbat_save etc.
@@ -614,6 +615,10 @@ async function load(keep = false){
       const who = b.line.match(/Pension - (\w+)/)[1];
       if (+b.amt) inRows.push({ent:"EA&M", inv:"eam-pen-" + who, name:"Pension from Super Fund - " + who, type:"Pension", m:b.m, af:"Forecast", amt:+b.amt});
     }
+    // planned transfers between entities (23-Dec-2026): + in, - out; each entity sees its own side
+    { const xf = R.xfer || [], base = (k) => k.replace(/-(IN|OUT)$/, "");
+      for (const t of xf) inRows.push({ent:t.ent, inv:"xfer-" + t.key, name:`${t.kind} ${t.amt < 0 ? "to" : "from"} ${ENT_LABEL[t.other] || t.other}`, type:"Transfer",
+        pair: xf.filter(y => base(y.key) === base(t.key)).length === 2, m:t.m, af:"Forecast", amt:+t.amt}); }
     const today = meta[0].today, m0 = meta[0].m0;
     const months = []; for (let k = -6; ; k++){ const mm = addM(m0, k); if (k >= 18 && mm.slice(5,7) === "07") break; months.push(mm); }
     const lineMap = new Map(lines.map(l => [l.lid, l]));
@@ -720,7 +725,8 @@ function series(){
   }
   // income
   for (const r of D.inRows){
-    if (!entOk(r.ent)) continue;
+    if (!entOk(r.ent) || xfHide(r)) continue;
+    if (r.type === "Transfer" && r.amt < 0){ if (r.m in out) out[r.m] -= r.amt; continue; }
     if (r.af === "Actual"){ if (r.m in inA) inA[r.m] += r.amt; continue; }
     const sale = isSale(r.type);
     if (sale && inc.saleOff.has(r.inv)) continue;
@@ -783,7 +789,8 @@ const endBal = (S, m) => m < D.m0 ? S.balPast[m] : S.bal[m];
 function breakdown(){
   const ins = {}, outs = {};
   for (const m of D.months){ ins[m] = new Map(); outs[m] = new Map(); }
-  for (const r of D.inRows){ if (!entOk(r.ent)) continue;
+  for (const r of D.inRows){ if (!entOk(r.ent) || xfHide(r)) continue;
+    if (r.type === "Transfer" && r.amt < 0){ if (outs[r.m]) for (const k of ["Transfers to other entities", "§" + r.name]) outs[r.m].set(k, (outs[r.m].get(k) || 0) - r.amt); continue; }
     const sale = isSale(r.type); let mm = r.m, amt = r.amt;
     if (r.af === "Forecast"){ if (sale && inc.saleOff.has(r.inv)) continue;
       if (sale) mm = addM(mm, inc.delay.get(r.inv) || 0); else if (r.type === "Distribution") amt *= 1 + inc.distPct / 100; }
@@ -1230,7 +1237,7 @@ function detailHtml(L){
 function renderIn(){
   const inv = new Map();
   for (const r of D.inRows){
-    if (!entOk(r.ent) || r.af !== "Forecast") continue;
+    if (!entOk(r.ent) || r.af !== "Forecast" || r.type === "Transfer") continue;
     if (!inv.has(r.name)) inv.set(r.name, {inv:r.inv, name:r.name, ents:new Set(), dist:0, sale:0, saleM:null});
     const o = inv.get(r.name); o.ents.add(ENT_LABEL[r.ent] || r.ent);
     if (!isSale(r.type)) o.dist += r.amt; else { o.sale += r.amt; if (!o.saleM || r.m < o.saleM) o.saleM = r.m; }
