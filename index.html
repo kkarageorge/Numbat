@@ -6,7 +6,6 @@
 <title>Numbat Cash Flow</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/svg+xml" href="numbat-half.svg">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#DDE2E8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1F2A3A" media="(prefers-color-scheme: dark)">
 <script src="vendor/msal-browser-3.27.0.min.js"></script>
@@ -413,6 +412,8 @@ html.embed .band .btn{padding:4px 10px; font-size:13px}
 /* The month table heading sticks at the very top of the scrolling detail pane: it covers the pane padding above it
    (rows showed through there, KK 22-Dec-2026) and draws its own line, which a sticky cell in a collapsed table loses. */
 @media (min-width:961px){ .detail table.mt th{top:-16px; padding-top:22px; box-shadow:inset 0 -1.5px 0 var(--rule-2)} }
+.testbar{position:fixed; top:6px; left:50%; transform:translateX(-50%); z-index:9000; pointer-events:none; white-space:nowrap; background:#FFD23F; color:#1A1A1A; font-weight:700; font-size:14px; padding:7px 14px; border-radius:6px}
+.testbar[hidden]{display:none}
 .scentabs{display:flex; flex-wrap:wrap; gap:0; border-bottom:1px solid var(--rule); margin:4px 0 10px}
 .scentab{background:none; border:0; border-bottom:3px solid transparent; padding:8px 14px; font:inherit; font-size:14px; color:var(--ink-2); cursor:pointer}
 .scentab[aria-pressed="true"]{border-bottom-color:var(--accent); color:var(--accent); font-weight:700}
@@ -425,12 +426,13 @@ html.embed .band .btn{padding:4px 10px; font-size:13px}
 </head>
 <body>
 
+<div class="testbar" id="testbar" hidden>TEST MODE. Nothing you change here is kept.</div>
 <div class="page">
 <header class="band">
   <img src="numbat-half.svg" alt="">
   <div class="band-t"><b id="appName">Numbat Cash Flow</b><span id="subline">Loading from Supabase…</span></div>
   <nav class="views" id="views" role="tablist" aria-label="Page"><button data-view="pbi" role="tab">Overview</button><button data-view="inputs" role="tab">Inputs and assumptions<span class="badge" id="todoBadge2" hidden></span></button></nav>
-  <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnInstall" hidden>Install as app</button><button class="bbtn" id="btnReload" hidden>Reload</button></div>
+  <div class="band-r"><span class="pbistat v-pbi" id="pbiStat"></span><button class="btn btn-primary v-pbi" id="btnPbiRefresh" title="Reload the Petrelis Model from Supabase, then redraw this page">Refresh Power BI</button><span id="stamp"></span><button class="bbtn" id="btnReload" hidden>Reload</button></div>
 </header>
 <section class="card v-pbi pbicard">
   <div class="pbiframe" id="pbiFrame"><div id="pbiHost"></div></div>
@@ -525,6 +527,8 @@ const regOpen = new Set();
 // KK 22-Dec-2026: ?embed (the Osprey app menu) shows the inputs only; the cash flow itself is the Osprey report.
 const EMBED = new URLSearchParams(location.search).has("embed");
 if (EMBED){ document.documentElement.classList.add("embed"); document.title = "Cash Flow Assumptions"; document.getElementById("appName").textContent = "Cash Flow Assumptions"; document.querySelector(".band > img").src = "icons/portal-logo.png"; }  // inside Osprey: no Numbat branding (KK 22-Dec-2026)
+const TEST = !!window.numbat.test;   // test mode (KK 23-Dec-2026): see numbat-web.js
+if (TEST){ document.getElementById("testbar").hidden = false; document.title = "TEST " + document.title; }
 let view = EMBED || location.hash === "#inputs" ? "inputs" : "pbi";
 const edits = new Map();      // budget_id -> {amt, kind}
 const basisEdit = new Map();  // line_id -> text
@@ -551,7 +555,7 @@ async function scenSave(){ const E = scen.edit; if (!E) return; const n = ($("sc
   if (!n){ scen.msg = "Give it a name first."; render(); $("scenNameIn")?.focus(); return; }
   if (/^(base case|petrelis model)$/i.test(n) || scen.list.some(x => x.id !== E.id && x.name.toLowerCase() === n.toLowerCase())){ scen.msg = "That name is already used."; render(); $("scenNameIn")?.focus(); return; }
   try{ const id = await api("scenarioSave", {id:E.id, name:n, choices:E.choices}); scen.cur = E.id || id; localStorage.setItem("numbat.scen", scen.cur);
-    scen.edit = null; scen.msg = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"}) + ". Refresh Power BI to see it there."; }
+    scen.edit = null; scen.msg = "Saved " + new Date().toLocaleTimeString("en-AU",{hour:"numeric", minute:"2-digit"}) + (TEST ? " for this test only." : ". Refresh Power BI to see it there."); }
   catch(e){ scen.msg = "Could not save. " + (e.message || "Try again."); render(); return; }
   await loadScen(); render(); }
 const curScen = () => scen.list.find(x => x.id === scen.cur) || null;
@@ -993,25 +997,6 @@ function applyView(){
 }
 applyView();
 
-/* desktop app: the numbat as the taskbar / Dock / desktop icon, plus an install button */
-(async () => {
-  let desktop = null; try { desktop = await claude.use("desktop"); } catch {}
-  if (!desktop) return;
-  if (desktop.app && desktop.app.dock){
-    const img = new Image();
-    img.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 256;
-      c.getContext("2d").drawImage(img, 0, 0, 256, 256);
-      desktop.app.dock.setIcon(c.toDataURL("image/png")).catch(console.error); } catch (e) { console.error(e); } };
-    img.src = "numbat-half.svg";
-  }
-  if (desktop.install){
-    const st = await desktop.install.state().catch(() => "unavailable");
-    const btn = $("btnInstall");
-    if (st === "available"){
-      btn.hidden = false; btn.onclick = () => desktop.install.request().catch(console.error);
-    }
-  }
-})();
 $("entSeg2").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ent = b.dataset.ent; selLine = null; render(); });
 
 /* ---------- spending tab ---------- */
@@ -1566,6 +1551,7 @@ async function pbiShow(){
   }catch(e){ pbiReport = null; pbiSay("Could not open the Power BI report" + (e && e.message ? ": " + e.message : ".") , true); }
 }
 $("btnPbiRefresh").addEventListener("click", async () => {
+  if (TEST){ pbiSay("Not available in test mode."); return; }
   if (pbiBusy) return; pbiBusy = true; const btn = $("btnPbiRefresh"); btn.disabled = true;
   try{
     const last = await pbiLast().catch(() => null);
