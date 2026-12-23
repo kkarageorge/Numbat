@@ -4,7 +4,7 @@
    - Data: the page calls window.numbat.api(op, args). That posts to the Supabase edge function "numbat" with the
      Microsoft ID token; the function checks it and the access list (public.numbat_access). This page holds no
      database key, so nothing here can read the database without Kostas's (or an added person's) sign-in.
-   - Install as app: browser PWA prompt, offered through claude.use("desktop") as the artifact page expects. */
+   - Users open it only from the Osprey portal (?embed=1). The plain address points them there. */
 (function(){
 "use strict";
 const TENANT = "5202fb0e-77f9-4b1a-8cdc-146920a8966d";
@@ -15,6 +15,18 @@ const PBI_READ = [PBI + "Report.Read.All", PBI + "Dataset.Read.All"];
 const PBI_WRITE = [PBI + "Dataset.ReadWrite.All"];
 const HOME = location.origin + location.pathname.replace(/index\.html$/, "");
 const ID_SCOPES = ["openid", "profile", "email"];
+
+/* How the page was opened (KK 23-Dec-2026):
+   ?embed = inside the Osprey portal, the ONLY way in for users. ?test = test mode: saves go through the real database
+   functions and are then undone (numbat_test). A local copy (localhost) is always in test mode.
+   Anything else shows a page that points to Osprey. */
+const Q = new URLSearchParams(location.search);
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TEST = Q.has("test") || LOCAL, EMBED = Q.has("embed");
+const OSPREY = "https://app.powerbi.com/groups/bd793ec4-3bcc-4753-9137-746d54c5fbd8/orgapps/b7baad4d-f675-49ca-9d65-c2524d7bf867?ctid=" + TENANT;
+// Microsoft sign-in returns to the plain address (with a code after the #, sometimes in a pop-up): never cover that.
+const SIGNING_IN = /[#&?](code|error|state)=/.test(location.hash + location.search) || !!window.opener;
+const POINT = !TEST && !EMBED && !SIGNING_IN;
 
 const msalApp = new window.msal.PublicClientApplication({
   auth: {clientId: CLIENT_ID, authority: "https://login.microsoftonline.com/" + TENANT, redirectUri: HOME, postLogoutRedirectUri: HOME},
@@ -41,6 +53,12 @@ function gate(text){
     ? msalApp.loginPopup({scopes: ID_SCOPES.concat(PBI_READ)}).then(() => location.reload(), e => { g.querySelector("p").textContent = "Sign-in did not finish. Allow pop-ups for this page, then try again."; })
     : msalApp.loginRedirect({scopes: ID_SCOPES.concat(PBI_READ), redirectStartPage: location.href});
   document.body.appendChild(g);
+}
+function pointToOsprey(){
+  gate("This tool now opens only from the Osprey portal: Income & Cashflow, then Cash Flow Assumptions.");
+  const g = document.getElementById("nb-gate"), b = g.querySelector("button");
+  g.querySelector("h1").textContent = "Cash Flow Assumptions"; const i = g.querySelector("img"); if (i) i.src = "icons/portal-logo.png";
+  b.textContent = "Open Osprey"; b.onclick = () => { location.href = OSPREY; };
 }
 function signOutButton(){
   if (document.getElementById("nb-acct")) return;
@@ -76,7 +94,19 @@ async function pbiToken(write){
   }
 }
 
+/* Test mode: keep this session's saves here and send them all each time; the database replays them, answers, then undoes them. */
+const WRITES = ["save", "review", "scenarioSave", "scenarioDelete"], steps = [];
 async function api(op, args){
+  if (!TEST) return send(op, args);
+  if (!WRITES.includes(op)) return send("test", {steps, want: op});
+  let a = args || {};
+  if (op === "scenarioSave" && !a.id) a = Object.assign({}, a, {id: crypto.randomUUID(), isNew: true});
+  const step = JSON.parse(JSON.stringify({op, args: a}));
+  await send("test", {steps: steps.concat(step), want: "none"});   // fails here exactly as a real save would
+  steps.push(step);
+  return op === "scenarioSave" ? a.id : {ok: true};
+}
+async function send(op, args){
   for (let t = 0; ; t++){
     let r;
     try {
@@ -96,6 +126,10 @@ async function api(op, args){
 }
 
 const ready = (async () => {
+  if (POINT){
+    if (document.readyState === "loading") await new Promise(r => document.addEventListener("DOMContentLoaded", r));
+    pointToOsprey(); await new Promise(() => {});   // nothing loads behind it
+  }
   await msalApp.initialize();
   const res = await msalApp.handleRedirectPromise().catch(e => { throw {code: "signin", message: e.message}; });
   account = (res && res.account) || msalApp.getActiveAccount() || msalApp.getAllAccounts()[0] || null;
@@ -109,15 +143,11 @@ const ready = (async () => {
   return account;
 })();
 
-/* ---------- install as app (browser PWA prompt) ---------- */
-let deferred = null; const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e;
-  const b = document.getElementById("btnInstall"); if (b){ b.hidden = false; b.onclick = () => desktop.install.request(); } });
-const desktop = {install: {async state(){ if (standalone()) return "standalone"; return deferred ? "available" : "unavailable"; },
-  async request(){ if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch {} deferred = null; const b = document.getElementById("btnInstall"); if (b) b.hidden = true; }}};
+/* The browser install prompt is no longer offered: users open this from Osprey (KK 23-Dec-2026). */
+window.addEventListener("beforeinstallprompt", e => e.preventDefault());
 
-window.claude = {async use(name){ if (name === "desktop") return desktop; return null; }};
-window.numbat = {ready, api, pbiToken, get account(){ return account; }};
+window.claude = {async use(){ return null; }};
+window.numbat = {ready, test: TEST, api, pbiToken, get account(){ return account; }};
 
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 })();
